@@ -266,6 +266,232 @@ scenario("light rescans preserve generic-scan bridge entries", function()
   assert(genericCount() == fullCount, "full scan must repopulate generic results")
 end)
 
+-- Fresh actual modules keep protocol/load-order tests independent of the
+-- historical generic-scan assertions above. No real addon catalogs/assets.
+local function providerFixture()
+  local events, timers, messages = {}, {}, {}
+  local addons, loaded = {}, {}
+  local rgx = {
+    isForever = true,
+    RegisterModule = function() end,
+    RegisterEvent = function(_, event, fn) events[event] = fn end,
+    After = function(_, _, fn) timers[#timers + 1] = fn end,
+    Debug = function() end,
+    SendMessage = function(_, name, mediaType) messages[#messages + 1] = { name, mediaType } end,
+  }
+  local env = setmetatable({
+    C_AddOns = {
+      GetNumAddOns = function() return #addons end,
+      GetAddOnInfo = function(i) return addons[i] end,
+      IsAddOnLoaded = function(name) return loaded[name] == true end,
+    },
+  }, { __index = _G })
+  env._G = env
+  local source = assert(loadstring(smSource))
+  setfenv(source, env)("RGX-Framework", rgx)
+  local function flush()
+    local pending = timers
+    timers = {}
+    for _, fn in ipairs(pending) do fn() end
+  end
+  return env.RGXSharedMedia, env, addons, loaded, events, messages, flush, rgx
+end
+
+scenario("light scan discovers arbitrary loaded addon roots and preserves exported labels", function()
+  local sm, env, addons, loaded = providerFixture()
+  addons[1], loaded.Copper = "Copper", true
+  env.Copper = { catalog = { { name = "A friendly label", path = "Interface\\AddOns\\Copper\\real.wav" } } }
+  sm:Scan(false)
+  local entry = sm:Find("sound", "A friendly label")
+  assert(entry and entry.path == env.Copper.catalog[1].path and entry.packName == "Copper")
+  assert(#sm:List("sound") == 1)
+  sm:Scan(false)
+  assert(#sm:List("sound") == 1 and sm:ListPacks("sound")[1].count == 1)
+  loaded.Copper = false
+  sm:Scan(false)
+  assert(#sm:List("sound") == 0, "disabled/unloaded roots are not providers")
+end)
+
+scenario("public catalog resolver uses real full assets, never guessed relative paths", function()
+  local sm, env, addons, loaded = providerFixture()
+  addons[1], loaded.Cobalt = { name = "Cobalt" }, true
+  local resolved = "Interface\\AddOns\\Elsewhere\\not-a-guessed-folder.mp3"
+  env.Cobalt = {
+    List = function(filter)
+      assert(filter == "aura")
+      return { { key = "one", label = "Catalog One" }, { key = "two", label = "Catalog Two" },
+        { key = "broken", label = "Broken" }, { key = "relative", label = "Relative" } }
+    end,
+    AuraSound = function(key)
+      if key == "one" then return { soundFileName = resolved } end
+      if key == "two" then return { soundFileID = 912345 } end
+      if key == "broken" then error("provider failure") end
+      return { soundFileName = "relative.wav" }
+    end,
+  }
+  sm:Scan(false)
+  assert(#sm:List("sound") == 2)
+  assert(sm:Find("sound", "Catalog One").path == resolved)
+  assert(sm:Find("sound", "Catalog Two").path == 912345)
+  assert(sm:Find("sound", "Catalog Two").packName == "Cobalt")
+  assert(not sm:Find("sound", "Relative") and not sm:Find("sound", "Broken"))
+end)
+
+scenario("optional external registry imports file IDs and refreshes late registrations once", function()
+  local sm, env, _, _, _, messages, flush = providerFixture()
+  local assets = { ["Registered ID"] = 923456, ["Registered File"] = "Interface\\AddOns\\Amber\\tone.ogg",
+    ["Not an asset"] = 0, ["Relative"] = "fake.wav", ["Empty"] = "" }
+  local callback, callbackCount
+  local external = {
+    HashTable = function(_, mediaType) assert(mediaType == "sound"); return assets end,
+    RegisterCallback = function(target, event, fn)
+      assert(target == sm and event == "LibSharedMedia_Registered")
+      callback, callbackCount = fn, (callbackCount or 0) + 1
+    end,
+  }
+  env.LibStub = { GetLibrary = function(_, major, silent)
+    assert(major == "LibSharedMedia-3.0" and silent)
+    return external
+  end }
+  sm:Scan(false)
+  assert(#messages == 1 and #sm:List("sound") == 2)
+  assert(sm:Find("sound", "Registered ID").path == 923456)
+  assert(sm:Find("sound", "Registered ID").packName == "External Media")
+  assert(sm:Find("sound", "Registered File").packName == "Amber")
+  assert(sm:Register("sound", "Owned", 934567, { packName = "Direct" }))
+  sm:Scan(false)
+  assert(not sm:Register("sound", "Owned again", 934567), "numeric direct dedup survives scan")
+  assert(callbackCount == 1)
+  assets.Late = 945678
+  callback("LibSharedMedia_Registered", "sound", "Late")
+  callback("LibSharedMedia_Registered", "sound", "Late")
+  local before = #messages
+  flush()
+  assert(#messages == before + 1 and sm:Find("sound", "Late").path == 945678)
+  assets.Late = nil
+  sm:Scan(false)
+  assert(not sm:Find("sound", "Late"), "removed exports do not leave stale sounds")
+end)
+
+scenario("Forever login and arbitrary late addon loads run providers without a global crawl", function()
+  local sm, env, addons, loaded, events, _, flush = providerFixture()
+  local broad = 0
+  sm._ScanAddonGlobals = function() broad = broad + 1; error("must stay opt-in") end
+  sm:Init()
+  addons[1], loaded.Jade = "Jade", true
+  env.Jade = { media = { "Interface\\AddOns\\Jade\\bell.ogg" } }
+  events.PLAYER_LOGIN()
+  flush()
+  assert(broad == 0 and #sm:List("sound") == 1)
+  addons[2], loaded.Opal = "Opal", true
+  env.Opal = { media = { "Interface\\AddOns\\Opal\\chime.wav" } }
+  events.ADDON_LOADED(nil, "Opal")
+  flush()
+  assert(broad == 0 and #sm:List("sound") == 2, "no sound/media keyword required")
+end)
+
+scenario("malformed provider exports fail independently and sound IDs stay typed", function()
+  local sm, env, addons, loaded = providerFixture()
+  env.LibStub = { GetLibrary = function() error("not installed") end }
+  addons[1], loaded.Quartz = "Quartz", true
+  env.Quartz = {
+    List = function() error("bad export") end, AuraSound = function() error("bad resolver") end,
+    media = { "Interface\\AddOns\\Quartz\\still-found.wav" },
+  }
+  sm:Scan(false)
+  assert(#sm:List("sound") == 1, "one provider failure must not abort discovery")
+  for _, bad in ipairs({ 0, -1, 1.5, math.huge }) do
+    assert(not sm:Register("sound", "Invalid", bad))
+  end
+  assert(not sm:Register("sound", "Invalid", 0 / 0))
+  assert(not sm:Register("font", "Not a font path", 12345))
+  assert(sm:RegisterSoundPack("User supplied identity", { ["Native ID"] = 956789 }) == 1)
+  local entry = sm:Find("sound", "Native ID")
+  assert(entry.path == 956789 and sm:GetPath("sound", entry.id) == 956789)
+end)
+
+scenario("full scans preserve explicit labels and catalog pack identity", function()
+  local sm, env, addons, loaded = providerFixture()
+  addons[1], loaded.Topaz = "Topaz", true
+  env.Topaz = { sounds = { { name = "Kept provider label", path = "Interface\\AddOns\\Topaz\\short.wav" } } }
+  sm:Scan(false)
+  sm:Scan(true)
+  sm:Scan(false)
+  assert(sm:Find("sound", "Kept provider label"), "generic filename must not overwrite supplied label")
+  assert(#sm:List("sound") == 1, "label enrichment must not duplicate the asset")
+  assert(sm:RegisterSoundPack("Numeric records", { { path = 967890 } }) == 1)
+  assert(sm:Find("sound", "967890").path == 967890)
+end)
+
+scenario("provider budgets include failing resolvers and entries within a single table", function()
+  local sm, env, addons, loaded = providerFixture()
+  addons[1], loaded.Pearl = "Pearl", true
+  local calls, records = 0, {}
+  for i = 1, 10000 do records[i] = { key = tostring(i), label = "Fails" } end
+  env.Pearl = {
+    List = function() return records end,
+    AuraSound = function() calls = calls + 1; error("unavailable") end,
+  }
+  sm:Scan(false)
+  assert(calls == 3000, "invalid resolver attempts must consume the same finite budget")
+  local visits = 0
+  local ordinaryNext = env.next
+  env.next = function(t, key)
+    visits = visits + 1
+    return ordinaryNext(t, key)
+  end
+  env.Pearl = {}
+  for i = 1, 10000 do env.Pearl[i] = false end
+  sm:Scan(false)
+  assert(visits <= 3000, "a single wide table must not evade the provider budget")
+end)
+
+scenario("non-Forever login retains the two-second broad-scan settling delay", function()
+  local sm, _, _, _, _, _, _, rgx = providerFixture()
+  rgx.isForever = false
+  local requests = {}
+  sm.QueueScan = function(_, delay, generic) requests[#requests + 1] = { delay, generic } end
+  sm:OnPlayerLogin()
+  assert(#requests == 1 and requests[1][1] == 2.0 and requests[1][2] == true)
+end)
+
+scenario("lazy public soundFiles exports initialize without guessing private filenames", function()
+  local sm, env, addons, loaded = providerFixture()
+  addons[1], loaded.Agate = "Agate", true
+  local exportedPath = "Interface\\AddOns\\Agate\\nested\\actual.wav"
+  local calls = 0
+  env.Agate = {
+    soundFiles = {},
+    ScanSoundFiles = function(self)
+      calls = calls + 1
+      if #self.soundFiles == 0 then self.soundFiles[1] = { name = "Lazy exported label", path = exportedPath } end
+    end,
+  }
+  sm:Scan(false)
+  local entry = sm:Find("sound", "Lazy exported label")
+  assert(entry and entry.path == exportedPath and entry.packName == "Agate")
+  sm:Scan(false)
+  assert(#sm:List("sound") == 1 and calls == 1)
+end)
+
+scenario("unrelated roots cannot starve public catalogs or overwrite their labels", function()
+  local sm, env, addons, loaded = providerFixture()
+  addons[1], loaded.Wide = "Wide", true
+  addons[2], loaded.Garnet = "Garnet", true
+  env.Wide = {}
+  for i = 1, 4000 do env.Wide[i] = false end
+  local path = "Interface\\AddOns\\Garnet\\actual.wav"
+  env.Garnet = {
+    incidental = { name = "An unrelated label", path = path },
+    List = function() return { { key = "one", label = "Declared name" } } end,
+    AuraSound = function() return { soundFileName = path } end,
+  }
+  sm:Scan(false)
+  sm:Scan(true)
+  sm:Scan(false)
+  assert(#sm:List("sound") == 1 and sm:Find("sound", "Declared name").packName == "Garnet")
+end)
+
 local function render()
   return string.format(
     "SM Scan dedup/self-scan harness: %d passed, %d failed\nRESULT %s",

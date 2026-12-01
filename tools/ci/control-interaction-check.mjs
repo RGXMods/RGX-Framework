@@ -113,6 +113,21 @@ try {
       assert(right[2] == slider, 'the reset follows the slider row, not its parent (anchored to ' .. tostring(right[2] == parent and 'parent' or 'other') .. ')')
       assert(right[4] == 0, 'the reset sits flush in the 28px the row reserves, not 8px inside it (inset ' .. tostring(right[4]) .. ')')
     `],
+    ["a full-width slider keeps Reset above the track and restores the default", `
+      local storage = { amount = 8 }
+      local slider = UI:CreateSlider({}, { key='amount', storage=storage, min=0, max=10, default=5, fullWidthTrack=true })
+      local valueAnchor = slider.valueLabel.points[1]
+      local trackRight = slider.button.parent.points[2]
+      local resetRight = slider.resetButton.points[1]
+      assert(trackRight[2] == slider.valueLabel and trackRight[3] == 'BOTTOMRIGHT')
+      assert(trackRight[4] + valueAnchor[2] == 0, 'track uses the full row width')
+      assert(resetRight[2] == slider.valueLabel and resetRight[3] == 'RIGHT' and resetRight[5] == 0,
+        'reset stays in the value row, not over the track')
+      assert(resetRight[4] + valueAnchor[2] == 0 and resetRight[4] > slider.resetButton:GetWidth(),
+        'reset fits inside the row with clearance from the value')
+      slider.resetButton:Click()
+      assert(storage.amount == 5 and slider.valueLabel:GetText() == '5', 'reset updates both storage and value')
+    `],
     ["slider snapping is relative to min so every slider can reach its own minimum", `
       local storage={amount=1}
       -- min=1, max=9, step=2: old zero-relative snapping reached 2,4,6,8
@@ -363,16 +378,16 @@ try {
       end)
       assert(D:GetColor('primary')[1] == 0.1)
     `],
-    ["Addon theme: the addon's own pair and style, or the framework's while the beta override is on", `
+    ["Addon theme: the addon's own pair and style, or the framework's while the shared override is on", `
       local RED, GREY = { 0.5, 0.1, 0.2 }, { 0.7, 0.7, 0.7 }
       local brand = { primary = RED, accent = GREY }
       _G.RGXFrameworkDB = { themeOverride = false, themePreset = 'gold', style = 'forever' }
       local t, st = D:ResolveAddonTheme(brand, 'materialround')
       assert(t.primary == RED and t.accent == GREY and st == 'materialround', 'override off keeps the addon brand and style')
-      _G.RGXFrameworkDB.themeOverride = nil
+      _G.RGXFrameworkDB = {}
       t, st = D:ResolveAddonTheme(brand, 'materialround')
-      assert(t.primary == RED and st == 'materialround', 'an unset override is off')
-      _G.RGXFrameworkDB.themeOverride = true
+      assert(t.primary == D.THEME_PRESETS.cyan.primary and st == 'framework', 'an unset override uses the shared framework theme')
+      _G.RGXFrameworkDB = { themeOverride = true, themePreset = 'gold', style = 'forever' }
       t, st = D:ResolveAddonTheme(brand, 'materialround')
       assert(t.primary == D.THEME_PRESETS.gold.primary and t.accent == D.THEME_PRESETS.gold.accent, 'override on uses the preset pair')
       assert(st == 'forever', 'override on uses the chosen style')

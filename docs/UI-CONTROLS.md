@@ -116,6 +116,7 @@ Create a horizontal slider control bound to a storage table — it saves **and r
 | `opts.width` | number | No | 200 | Track width |
 | `opts.progress` | boolean | No | `true` | Show the primary-colored fill behind the thumb; `false` for a bare track |
 | `opts.valueDisplay` | string | No | `"always"` | `"always"` keeps the value above the track, `"hover"` shows only the hover value, `"none"` hides both |
+| `opts.fullWidthTrack` | boolean | No | `false` | For labeled sliders, place Reset next to the value above the track so the track fills the width of its row |
 | `opts.onChange` | function | No | — | `onChange(value)` |
 
 > The thumb re-positions itself on `OnShow`, so a slider built on a panel that

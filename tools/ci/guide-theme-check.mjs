@@ -32,7 +32,7 @@ try {
       function UI:CreateSwitch(_, opts) captured.switch = opts return widget() end
       function UI:CreateButtonGroup() return { buttons = { widget(), widget() }, SetPoint = function() end } end
       function UI:CreateOptionsPanel(opts) panelOpts = opts return widget() end
-      local Design = design or { THEME_PRESETS = { cyan = {} }, STYLES = {}, STYLE_ORDER = {}, GetThemePreset = function() return "cyan" end }
+      local Design = design or { THEME_PRESETS = { cyan = {} }, STYLES = {}, STYLE_ORDER = {}, IsThemeOverride = function() return true end, GetThemePreset = function() return "cyan" end }
       _G.RGXDropdowns = { CreateNestedDropdown = function(_, _, opts) captured[opts.label] = opts return widget() end }
       local events = {}
       local RGX = {
@@ -57,17 +57,19 @@ try {
     end
     local function has(titles, name) for _, t in ipairs(titles) do if t == name then return true end end return false end
 
-    -- The Theme card's controls: saved always, applied live only while the beta override is on.
+    -- The Theme card's controls: saved always, applied live only while the shared override is on.
     do
       local applied = {}
+      local db = { themeOverride = false, style = "forever", themePreset = "gold" }
       local D = { THEME_PRESETS = { cyan = {}, gold = {} }, STYLES = { framework = { label = "F" }, forever = { label = "W" } },
         STYLE_ORDER = { "framework", "forever" },
         ResolveStyle = function(_, n) return ({ framework = "framework", forever = "forever" })[n] end,
         SetStyle = function(_, n) applied.style = n return true end,
         SetThemePreset = function(_, n) applied.preset = n return true end,
+        IsThemeOverride = function() return db.themeOverride ~= false end,
         GetThemePreset = function() return nil end, GetStyleId = function() return "framework" end }
-      local db = { themeOverride = false, style = "forever", themePreset = "gold" }
       build({ BLU = true }, true, D, db)
+      check(captured.switch.default == true, "the shared-theme switch defaults on")
       local colour, style = captured["Main color"], captured["Interface style"]
       check(colour and colour.value == "gold", "the colour dropdown shows the saved colour (" .. tostring(colour and colour.value) .. ")")
       check(style and style.value == "forever", "the style dropdown shows the saved style (" .. tostring(style and style.value) .. ")")

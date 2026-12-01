@@ -712,7 +712,7 @@ structural palette — independently of the primary/accent color presets. See
 | `Design:GetStyleLabel()` | Display name of the active style, such as `RGX Material Round`. |
 | `Design:ResolveStyle(name)` | Canonical id for a style id or legacy alias, or `nil` when unknown. |
 | `Design:WithStyle(name, fn)` | Run `fn` (typically a window builder) in a style, then restore the previous style, palette and corner treatment, even if `fn` errors. Unknown names raise an error. |
-| `Design:IsThemeOverride()` | True while the beta global theme override (`RGXFrameworkDB.themeOverride == true`) is on. |
+| `Design:IsThemeOverride()` | True while the shared global theme override is on. It defaults on: only a saved `RGXFrameworkDB.themeOverride = false` opts an addon's own theme back in. |
 | `Design:ResolveAddonTheme(brand, brandStyle)` | The colours and style an addon should build with: its own `{ primary, accent }` and style, or the framework's main colour preset and chosen style while the override is on. Returns `theme, styleId`. |
 | `Design:WithAddonTheme(brand, brandStyle, fn)` | Run `fn` in the resolved addon theme and style (scoped, restored afterwards) and return its results. Addons build every window through this so the override reaches all their primary and accent colours. |
 | `Design:RegisterBrand(id, { primary, accent }, style)` | Register an addon's brand once and get a brand object. `brand:Build(fn)` builds UI in the resolved colours and style and remembers the brand on options panels and dropdowns built inside, so they redraw live when the theme changes (pass it to `UI:CreateOptionsPanel` as `addonBrand`; `brand` stays the header's brand text). `brand:Color(key)`, `brand:Hex(key)`, `brand:Colors()` and `brand:Style()` read the live values at paint time; `brand:OnChange(fn)` runs `fn` after every theme change (rebuild a hand-built window there). |
@@ -728,7 +728,7 @@ Design:GetStyle()            -- "classic"
 ```
 
 The chosen style persists in `RGXFrameworkDB.style`; it is applied on login, before
-modules build, only while the beta theme override is on. Any style combines with any color preset: styles own corners +
+modules build, only while the shared theme override is on (the default). Any style combines with any color preset: styles own corners +
 structural tokens (`surface`/`border`/`text`), themes own brand colors
 (`primary`/`accent`). Retail/classic/forever palettes are starting points for
 in-game tuning; `framework` is the shipped default.
@@ -1153,9 +1153,13 @@ end)
 
 ### Coverage and boundaries
 
-**Automatic external discovery is sound-only.** The scanner finds sound files in installed addons with an opt-in generic crawl over addon globals; it names no addon. Nothing automatically discovers external fonts or statusbars: `SM:RegisterFont` / `SM:RegisterStatusBarPack` are registration APIs, while Textures' own bar registry remains separate. A LibSharedMedia sound pack with no DBM registrar and no reachable addon global is not automatically imported — a known-provider entry or an explicit `SM:RegisterSoundPack` call is the supported path.
+**Since v2.22.0: generic sound-provider discovery.** Every scan includes bounded loaded-addon-root discovery and reads an already-installed external media registry through its public `HashTable("sound")` export. RGX does not embed or require that library, publish a replacement global, or enumerate files from the filesystem. Exported full audio paths are used as supplied, never synthesized from relative filenames. A public `ScanSoundFiles()` initializer can populate a provider's lazy `soundFiles` export. Public catalog providers exposing `List("aura")` and `AuraSound(key)` can supply resolved `soundFileName` / `soundFileID` records without exposing their private catalogs. No pack-name allowlist is used. Pooled numeric assets whose source addon is unknown are grouped as `External Media`, not attributed to a guessed pack.
 
-**Forever suppresses the generic crawl at login** (it causes a visible startup hitch on the beta client); a full generic scan can be requested at any time with `SM:Scan(true)` or `SM:QueueScan(delay, true)`.
+Sound registrations and `entry.path` / `GetPath("sound", id)` also accept positive integer FileDataIDs, preserved as numbers for playback. Other media types remain string-based. Numeric IDs are not sound-kit IDs or pretend filenames.
+
+External discovery remains sound-only. Nothing automatically discovers external fonts or statusbars: `SM:RegisterFont` / `SM:RegisterStatusBarPack` are registration APIs, while Textures' own bar registry remains separate. A provider that exposes neither registered assets, reachable full paths, nor a supported public export must explicitly use `SM:RegisterSoundPack`; an opaque private catalog cannot be enumerated by the runtime. Provider-supplied metadata alone is not proof that a file exists or plays; verify installation and playback separately.
+
+**Forever suppresses the whole-global crawl at login** (it causes a visible startup hitch on the beta client); bounded provider discovery still runs. A full generic scan can be requested with `SM:Scan(true)` or `SM:QueueScan(delay, true)`. Any addon load queues a coalesced provider scan regardless of its name; external-registry sound registrations also queue refreshes when that registry supports callbacks.
 
 **Scan-safety posture.** The generic crawl reads addon globals defensively: traversal and metadata reads are pcall-wrapped, with bounded depth, table, and entry caps (MAX_SCAN_DEPTH, MAX_TABLES_PER_SOURCE, MAX_SOUNDS_PER_SCAN), and loose or consumer-owned folders are skipped via `SM:ExcludeFolder`. The module calls no protected Blizzard APIs and never touches combat-protected state; a hostile or corrupted global produces no error in the scan path.
 

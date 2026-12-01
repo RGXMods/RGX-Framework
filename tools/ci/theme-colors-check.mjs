@@ -51,6 +51,24 @@ try {
     t = D:ResolveAddonTheme(BRAND, "framework")
     check(same(t.primary, { 0.1, 0.2, 0.3 }) and same(t.accent, gold.accent), "override on: the picked primary and the preset secondary")
 
+    -- Fresh/unset settings use the shared pair AND shared style, even before
+    -- ADDON_LOADED; explicit opt-out still resolves the consumer's own pair.
+    for _, fresh in ipairs({ {}, { themeOverride = true } }) do
+      _G.RGXFrameworkDB = fresh
+      local chosen, style = D:ResolveAddonTheme(BRAND, "materialround")
+      check(D:IsThemeOverride() and style == "framework", "fresh/true defaults to shared framework style")
+      check(same(chosen.primary, D.THEME_PRESETS.cyan.primary), "fresh/true uses the shared cyan pair")
+    end
+    _G.RGXFrameworkDB = nil
+    local chosen, style = D:ResolveAddonTheme(BRAND, "materialround")
+    check(style == "framework" and same(chosen.primary, D.THEME_PRESETS.cyan.primary),
+      "pre-initialization without a database agrees with fresh login")
+    _G.RGXFrameworkDB = { themeOverride = false }
+    chosen, style = D:ResolveAddonTheme(BRAND, "materialround")
+    check(style == "materialround" and same(chosen.primary, BRAND.primary), "explicit false retains consumer branding")
+    _G.RGXFrameworkDB = { themeOverride = true, style = "materialround",
+      themePreset = "gold", themePrimary = { r = 0.1, g = 0.2, b = 0.3 } }
+
     -- Applying sets the live theme.
     D:ApplyOverrideTheme(_G.RGXFrameworkDB)
     check(same(D.Theme.primary, { 0.1, 0.2, 0.3 }), "apply sets the live primary")
@@ -58,6 +76,62 @@ try {
     D:ApplyOverrideTheme({ themePreset = "green" })
     check(same(D.Theme.primary, D.THEME_PRESETS.green.primary) and D:GetThemePreset() == "green", "a plain preset applies and reports itself")
 
+    -- Square backdrops use 1 / effective scale so the edge is one physical pixel.
+    do
+      local scale = 768 / 1080
+      local applied
+      local frame = {
+        GetEffectiveScale = function() return scale end,
+        SetBackdrop = function(_, value) applied = value end,
+        SetBackdropColor = noop, SetBackdropBorderColor = noop,
+      }
+      D:ApplyBackdrop(frame)
+      check(math.abs(applied.edgeSize * scale - 1) < 1e-6, "1080p default UI scale gives a one-pixel edge")
+      scale = 2
+      D:ApplyBackdrop(frame)
+      check(math.abs(applied.edgeSize * scale - 1) < 1e-6, "zoomed frames retain one physical pixel")
+    end
+    do
+      local x, y, width, height = 13.5, 26.5, 98, 60
+      local callbacks, tick, cancels = {}, nil, 0
+      PixelUtil = { GetPixelToUIUnitFactor = function() return 768 / 1080 end }
+      function RGXFramework:Every(_, fn) tick = fn; return fn end
+      function RGXFramework:CancelTimer() cancels = cancels + 1 end
+      local frame = {
+        GetEffectiveScale = function() return 768 / 1080 end,
+        GetRect = function() return x, y, width, height end,
+        IsVisible = function() return true end,
+        HookScript = function(_, script, fn) callbacks[script] = fn end,
+        SetBackdrop = function(self, spec) self.spec = spec end,
+      }
+      for _, name in ipairs({ "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner",
+          "TopEdge", "BottomEdge", "LeftEdge", "RightEdge" }) do
+        frame[name] = {
+          ClearAllPoints = function(self) self.points = {} end,
+          SetSize = function(self, w, h) self.size = {w, h} end,
+          SetPoint = function(self, ...) self.points[#self.points + 1] = {...} end,
+          SetRoundLayoutToNearestPixel = function(self, value) self.rounding = value end,
+        }
+      end
+      local bd = { edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }
+      D:SetPixelBackdrop(frame, bd)
+      local points = frame.RightEdge.points
+      check(frame.spec.edgeSize == 1 and bd.edgeSize == 1, "Forever 1080p scale uses one local unit")
+      check(points[1][4] == -0.5 and points[2][4] == 0.5 and not frame.RightEdge.rounding,
+        "the disappearing half-pixel right edge is snapped to the enclosing one-pixel interval")
+      check(frame.TopEdge.points[1][5] == 0.5 and frame.TopEdge.points[2][5] == -0.5,
+        "the top edge has the same pixel thickness independently of X")
+      check(frame.TopRightCorner.size[1] == 1 and frame.TopRightCorner.points[1][4] == 0.5,
+        "corners connect to the corrected edges")
+      tick()
+      check(frame.RightEdge.points == points, "unchanged bounds leave the existing anchors alone")
+      x = 13.25
+      tick()
+      check(frame.RightEdge.points[2][4] == -0.25, "moving a parent without resizing refreshes pixel anchors")
+      callbacks.OnHide(frame)
+      check(cancels == 1, "the shared ticker stops when the last backdrop is hidden")
+      PixelUtil = nil
+    end
     if #failures > 0 then error(table.concat(failures, "\n")) end
     result = "THEME COLORS OK"
   `);

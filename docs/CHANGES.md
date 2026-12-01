@@ -2,6 +2,13 @@
 
 ## Current Release
 
+### [v2.22.0](changelogs/2.22.0.md) - 2026-11-30
+
+- The shared RGX theme is now the default for registered addons. Fresh and unset settings apply the saved colour and interface style at login; only an explicit `RGXFrameworkDB.themeOverride = false` keeps an addon's own theme. The switch lives in Framework Options under Theme as "Use the shared RGX theme".
+- `UI:CreateSlider` accepts `fullWidthTrack`: for labeled sliders, Reset moves beside the value above the track and the track fills the width of its row. Existing sliders keep their layout.
+- Square `WHITE8x8` backdrop borders snap to exactly one physical pixel per edge, including at fractional frame positions, through `Design:SetPixelBackdrop`. `Design:ApplyBackdrop` uses it, and the two-pixel card workaround is removed.
+- Fixed external sound-provider discovery on light scans, including Forever startup and BLU refresh. Imports use actual exported assets without pack-name lists or guessed filenames, preserve numeric FileDataIDs, and keep the broad global crawl opt-in on Forever. Private catalogs without a public export still require explicit registration.
+
 ### [v2.21.0](changelogs/2.21.0.md) - 2026-11-27
 
 - Added the generated master capability registry: 106 capabilities, 48 traditional-library mappings, native-domain evidence, ownership reviews and a dependency-aware backlog, available through the contract bundle and `rgx://schemas/capability-registry`.
