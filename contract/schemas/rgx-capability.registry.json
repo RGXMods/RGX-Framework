@@ -559,6 +559,30 @@
       "trackingIssue": 133
     },
     {
+      "id": "module.profession",
+      "name": "Profession skill and recipe acquisition signals",
+      "classification": "Module",
+      "owner": "modules/profession/profession.lua",
+      "purpose": "Profession skill and recipe acquisition signals",
+      "status": "Implemented",
+      "priorArt": [],
+      "apiEvidence": [],
+      "clientSupport": {
+        "source": "rgx-api.catalog.json",
+        "flavors": null
+      },
+      "dependencies": [],
+      "publicContract": "catalog:profession",
+      "performance": "See the owning implementation; static catalog enumeration is not a performance claim.",
+      "testCoverage": [
+        "Static API/architecture gates and applicable owner runtime harnesses"
+      ],
+      "consumerCoverage": [],
+      "licenseStatus": "RGX original",
+      "acceptanceCriteria": "Confirm consumer coverage and required per-client behavior before marking Validated.",
+      "trackingIssue": 133
+    },
+    {
       "id": "module.quest",
       "name": "Quest lifecycle and objective progress",
       "classification": "Module",

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// First runtime harness for modules/combat: drives the combat-log dispatch
-// (COMBAT_LOG_EVENT_UNFILTERED) with a mock CombatLogGetCurrentEventInfo,
-// proves the heal payload maps overheal (not absorbed) into OnPlayerHealed,
-// and asserts the payload is captured exactly once per event.
+// Runtime harness for modules/combat: drives combat-log dispatch, accessible
+// aura transitions and roster-based deaths. Proves the heal payload maps
+// overheal (not absorbed), captures each combat-log payload exactly once, and
+// keeps Bloodlust, Power Infusion and group-death transitions free of duplicates.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,25 +20,55 @@ try {
   lua.doStringSync(`
     -- ── RGX stand-in: capture registrations, no real event system.
     local events = {}
+    local auraState = {}
+    local auraCallbacks = {}
+    local Auras = {
+      HasPlayerAura = function(_, spellID) return auraState[spellID] == true end,
+      WatchUnit = function() return true end,
+      OnApplied = function(_, fn) auraCallbacks.applied = fn end,
+      OnUpdated = function(_, fn) auraCallbacks.updated = fn end,
+      OnRemoved = function(_, fn) auraCallbacks.removed = fn end,
+    }
+    local function installAuraEvent()
+      events.UNIT_AURA = function()
+        for _, callback in pairs(auraCallbacks) do callback("player") end
+      end
+    end
     RGX = {
       _events = events,
       RegisterModule = function() end,
       Debug = function() end,
       Error = function() end,
       HasCapability = function(_, name) return name == "combatLogEvent" end,
+      GetAuras = function() return Auras end,
+      API = { CanAccessValue = function(value) return value ~= "secret" end },
       RegisterEvent = function(_, event, handler)
         events[event] = handler
         return true
       end,
-      RegisterUnitEvent = function() return true end,
+      RegisterUnitEvent = function(_, event, unit, handler)
+        events[event] = handler
+        return true
+      end,
       After = function() end,
     }
     _G.RGXFramework = RGX
 
-    UnitGUID = function(unit) if unit == "player" then return "Player-1234" end return nil end
+    local unitGUIDs = {
+      player = "Player-1234",
+      party1 = "Player-party",
+      party2 = "secret",
+      raid1 = "Player-raid",
+      raid2 = "Player-1234",
+      pet = "Player-pet",
+    }
+    local unitNames = { party1 = "PartyMate", party2 = "Restricted", raid1 = "RaidMate", raid2 = "Me" }
+    UnitGUID = function(unit) return unitGUIDs[unit] end
+    UnitName = function(unit) return unitNames[unit] end
     InCombatLockdown = function() return false end
     UnitAffectingCombat = function() return false end
-    GetTime = function() return 1000 end
+    local now = 1000
+    GetTime = function() return now end
     COMBATLOG_OBJECT_TYPE_PLAYER = 0x00000400
 
     -- Lua 5.1 has no bit library.
@@ -71,6 +101,7 @@ try {
     local Combat = _G.RGXCombat
     assert(Combat, "combat module did not register its global")
     Combat:Init()
+    installAuraEvent()
     assert(events.COMBAT_LOG_EVENT_UNFILTERED, "Init must register the combat-log event")
 
     local checks = 0
@@ -166,9 +197,102 @@ try {
       "player UNIT_DIED must fire OnKill with the victim guid and player flag; got "
       .. tostring(kills[1] and kills[1][2]) .. "/" .. tostring(kills[1] and kills[1][3]))
 
+    -- ── 7: direct UNIT_DIED uses the accessible roster cache and never duplicates self death.
+    local groupDeaths = {}
+    Combat:OnGroupMemberDied(function(name, guid, groupType)
+      groupDeaths[#groupDeaths + 1] = { name, guid, groupType }
+    end)
+    events.GROUP_ROSTER_UPDATE()
+    events.UNIT_DIED(nil, "Player-party")
+    events.UNIT_DIED(nil, "Player-raid")
+    check(#groupDeaths == 2, "party and raid deaths must each fire once, got " .. #groupDeaths)
+    check(groupDeaths[1][1] == "PartyMate" and groupDeaths[1][3] == "party",
+      "party death must preserve name and party classification")
+    check(groupDeaths[2][1] == "RaidMate" and groupDeaths[2][3] == "raid",
+      "raid death must preserve name and raid classification")
+    events.UNIT_DIED(nil, "Player-1234")
+    events.UNIT_DIED(nil, "Player-unknown")
+    events.UNIT_DIED(nil, "secret")
+    check(#groupDeaths == 2, "self, unknown and restricted GUIDs must not fire group death")
+    local extraDeath = 0
+    local unsubscribeDeath = Combat:OnGroupMemberDied(function() extraDeath = extraDeath + 1 end)
+    unsubscribeDeath()
+    events.UNIT_DIED(nil, "Player-party")
+    check(extraDeath == 0, "unsubscribed group-death callbacks must stay removed")
+    check(#groupDeaths == 3, "the remaining group-death subscriber must still fire")
+
+    -- ── 8: recognized player/pet casts correlate with exactly one target interruption.
+    local interrupts = {}
+    Combat:OnInterrupt(function(spellID, unit) interrupts[#interrupts + 1] = { spellID, unit } end)
+    events.UNIT_SPELLCAST_SUCCEEDED(nil, "player", "cast-1", 2139)
+    events.UNIT_SPELLCAST_INTERRUPTED(nil, "target", "Fireball", 777, "Player-1234")
+    check(#interrupts == 1 and interrupts[1][1] == 2139 and interrupts[1][2] == "target",
+      "a recognized player interrupt must fire once with spell and target")
+    events.UNIT_SPELLCAST_INTERRUPTED(nil, "target", "Fireball", 777, "Player-1234")
+    check(#interrupts == 1, "the same interruption must not fire twice")
+    events.UNIT_SPELLCAST_SUCCEEDED(nil, "player", "cast-2", 2139)
+    events.UNIT_SPELLCAST_INTERRUPTED(nil, "target", "Fireball", 777, "Enemy-source")
+    check(#interrupts == 1, "a mismatched interruptedBy GUID must reject the event")
+    events.UNIT_SPELLCAST_SUCCEEDED(nil, "pet", "cast-3", 19647)
+    events.UNIT_SPELLCAST_CHANNEL_STOP(nil, "focus", "Channel", 778, "Player-pet")
+    check(#interrupts == 2 and interrupts[2][1] == 19647 and interrupts[2][2] == "focus",
+      "a pet interrupt must stop a matching channel")
+    events.UNIT_SPELLCAST_SUCCEEDED(nil, "player", "cast-4", 1953)
+    events.UNIT_SPELLCAST_INTERRUPTED(nil, "target", "Fireball", 777, "Player-1234")
+    check(#interrupts == 2, "an unrelated spell cast must not count as an interrupt")
+    now = now + 1
+    events.UNIT_SPELLCAST_SUCCEEDED(nil, "player", "cast-5", 2139)
+    now = now + 1
+    events.UNIT_SPELLCAST_INTERRUPTED(nil, "target", "Fireball", 777, "Player-1234")
+    check(#interrupts == 2, "an interruption outside the correlation window must not fire")
+    events.UNIT_SPELLCAST_SUCCEEDED(nil, "player", "cast-6", 2139)
+    events.UNIT_SPELLCAST_INTERRUPTED(nil, "target", "Fireball", 777, "secret")
+    check(#interrupts == 3, "an inaccessible interruptedBy value must not be compared or block the valid recent cast")
+
+    -- ── 9: Bloodlust and Power Infusion are false-to-true aura transitions only.
+    local lusts, infusions = {}, 0
+    Combat:OnBloodlust(function(spellID) lusts[#lusts + 1] = spellID end)
+    Combat:OnPowerInfusion(function() infusions = infusions + 1 end)
+    auraState[2825] = true
+    events.UNIT_AURA()
+    events.UNIT_AURA()
+    check(#lusts == 1 and lusts[1] == 2825, "Bloodlust must fire once with its spell ID")
+    auraState[2825] = nil
+    events.UNIT_AURA()
+    auraState[57724] = true
+    events.UNIT_AURA()
+    check(#lusts == 2 and lusts[2] == 57724, "the Sated fallback must re-arm after the aura clears")
+    auraState[2825] = true
+    events.UNIT_AURA()
+    check(#lusts == 2, "switching between matching auras must not duplicate one continuous Bloodlust state")
+    auraState[57724] = nil
+    auraState[2825] = nil
+    events.UNIT_AURA()
+    auraState[10060] = true
+    events.UNIT_AURA()
+    events.UNIT_AURA()
+    check(infusions == 1, "Power Infusion must fire once per application")
+    auraState[10060] = nil
+    events.UNIT_AURA()
+    auraState[10060] = true
+    events.UNIT_AURA()
+    check(infusions == 2, "Power Infusion must re-arm after it clears")
+
+    -- ── 10: an aura already active at initialization seeds silently.
+    events = {}
+    auraState = { [10060] = true }
+    loadCombat()
+    Combat = _G.RGXCombat
+    Combat:Init()
+    installAuraEvent()
+    local historicalInfusions = 0
+    Combat:OnPowerInfusion(function() historicalInfusions = historicalInfusions + 1 end)
+    events.UNIT_AURA()
+    check(historicalInfusions == 0, "an aura present during initialization must not emit a historical gain")
+
     _G.__rgxCombatCheckCount = checks
     _G.__rgxCombatTestResult = string.format(
-      "COMBAT RUNTIME OK  combat-log dispatch, heal overheal, single capture (%d checks, Lua %s)",
+      "COMBAT RUNTIME OK  combat log, aura transitions, group deaths, single capture (%d checks, Lua %s)",
       checks, tostring(_VERSION))
   `);
 

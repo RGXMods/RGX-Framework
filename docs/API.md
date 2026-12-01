@@ -1037,6 +1037,10 @@ Combat-state callback library. Every method registers a handler; all dispatch is
 | `Combat:OnLeave(fn)` | Player leaves combat |
 | `Combat:OnKill(fn)` | Player gets a killing blow |
 | `Combat:OnPlayerDied(fn)` | Player dies |
+| `Combat:OnGroupMemberDied(fn)` | Another party/raid member dies; callback receives `name, guid, groupType` (`"party"` or `"raid"`) |
+| `Combat:OnBloodlust(fn)` | A Bloodlust-class aura or exhaustion debuff appears; callback receives the matching `spellID` |
+| `Combat:OnPowerInfusion(fn)` | Power Infusion (spell `10060`) appears on the player |
+| `Combat:OnInterrupt(fn)` | Player/pet successfully interrupts a target; callback receives `spellID, unit` |
 | `Combat:OnPlayerDamaged(fn)` / `OnPlayerHealed(fn)` | Player takes damage / is healed |
 | `Combat:OnCrit(fn)` / `OnCritHeal(fn)` | Player lands a crit / crit heal |
 | `Combat:OnLowHealth(fn)` | Player drops below low-health threshold |
@@ -1044,6 +1048,10 @@ Combat-state callback library. Every method registers a handler; all dispatch is
 | `Combat:OnResourceCapped(fn)` / `OnResourceLow(fn)` | Primary resource capped / low |
 | `Combat:OnTargetLost(fn)` / `OnProc(fn)` | Target lost / proc detected |
 | `Combat:IsInCombat()` / `Combat:GetDuration()` | Query current combat state |
+
+Group-death callbacks use a roster cache populated on login, world entry and `GROUP_ROSTER_UPDATE`. A death reported for the player, an unknown unit or a restricted GUID does not fire. Bloodlust and Power Infusion use `RGXAuras`' accessible-only lookup and fire only on a false-to-true transition; the aura already present during initialization is a silent baseline, not a new application.
+
+Interrupt callbacks correlate a recognized player/pet interrupt spell with a target's interrupted cast or stopped channel within 0.25 seconds. A mismatched accessible `interruptedBy` GUID rejects the event; restricted values are never inspected.
 
 ---
 
@@ -1061,6 +1069,20 @@ Combat-state callback library. Every method registers a handler; all dispatch is
 | `PB:GetPetLevel(id)` | Cached level |
 | `PB:ScanPetLevels()` / `PB:CheckPetLevels()` | Populate cache / diff scan → fire OnLevelUp |
 | `PB:SchedulePetLevelScan(delay)` | Delayed scan |
+
+---
+
+## Profession (`RGX:GetProfession()`)
+
+Profession skill and recipe acquisition callbacks. The module is registry-only; no public global is added and the `RGXProf` namespace is untouched.
+
+| Method | Description |
+|---|---|
+| `Profession:OnSkillUp(fn)` | `fn(name, newSkill, oldSkill, maxSkill, delta)` when a known profession's skill increases; multi-point gains are one callback |
+| `Profession:OnRecipeLearned(fn)` | `fn(spellID, skillLineIndex, professionName)` for a newly learned non-guild-perk spell; duplicate recipe events are suppressed per session |
+| `Profession:Cleanup()` | Unregister skill/recipe events and reset snapshot state; reinitialization seeds silently |
+
+`GetProfessions` / `GetProfessionInfo` supply skill snapshots on initialization and world entry. `SKILL_LINES_CHANGED` compares actual skill values: first sightings, replacement professions and decreases never emit a gain. `LEARNED_SPELL_IN_SKILL_LINE` supplies recipe events. Missing APIs leave the affected callback unsupported rather than fabricating an event.
 
 ---
 

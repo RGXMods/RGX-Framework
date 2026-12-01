@@ -1,6 +1,6 @@
 # RGX-Framework
 
-The `v2.22.0` release makes the shared RGX theme the default, adds full-width slider tracks, and snaps square card borders to exactly one physical pixel. See the [release notes](docs/changelogs/2.22.0.md).
+The `v2.23.0` release adds reusable combat callbacks (group death, Bloodlust, Power Infusion, interrupts) and registry-only profession skill-up and recipe-learned callbacks. See the [release notes](docs/changelogs/2.23.0.md).
 
 **One dependency. Everything your addon suite needs.**
 
@@ -13,7 +13,7 @@ system. It is not a player-facing addon; it loads silently and exposes an API.
 ---
 
 ## Quick Start
-**Latest published release:** [`v2.22.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.22.0)
+**Latest published release:** [`v2.23.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.23.0)
 
 **1. Declare the dependency:**
 
@@ -147,6 +147,7 @@ Core-only APIs (events, timers, hooks, slash commands) are available immediately
 | Sound | `RGXSound` | `GetSound()` | Active |
 | SharedMedia | `RGXSharedMedia` | `GetSharedMedia()` | Active |
 | PetBattles | `RGXPetBattles` | `GetPetBattles()` | Active |
+| Profession | — | `GetProfession()` | Active |
 | Combat | `RGXCombat` | `GetCombat()` | Active |
 | Reputation | `RGXReputation` | `GetReputation()` | Active |
 | Achievement | `RGXAchievement` | `GetAchievement()` | Active |

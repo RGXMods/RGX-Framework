@@ -2,6 +2,12 @@
 
 ## Current Release
 
+### [v2.23.0](changelogs/2.23.0.md) - 2026-12-01
+
+- `RGXCombat` adds `OnGroupMemberDied`, `OnBloodlust`, `OnPowerInfusion` and `OnInterrupt`. Group death uses an accessible roster cache and never fires for the player, an unknown unit or a restricted GUID. Bloodlust and Power Infusion fire only on a false-to-true transition using `RGXAuras` accessible-only lookups. Interrupts correlate a recognized player/pet interrupt with the target's interrupted cast or stopped channel within 0.25 seconds.
+- `RGX:GetProfession()` adds `OnSkillUp` and `OnRecipeLearned`. Skill-ups compare actual profession values, coalesce multi-point gains into one callback and stay silent on the startup snapshot. Recipe events suppress duplicates per session. Missing client APIs leave the affected callback unsupported rather than fabricating an event.
+- Both modules are additive; existing callbacks, globals and BLU's current combat coverage are unchanged.
+
 ### [v2.22.0](changelogs/2.22.0.md) - 2026-11-30
 
 - The shared RGX theme is now the default for registered addons. Fresh and unset settings apply the saved colour and interface style at login; only an explicit `RGXFrameworkDB.themeOverride = false` keeps an addon's own theme. The switch lives in Framework Options under Theme as "Use the shared RGX theme".

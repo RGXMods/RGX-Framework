@@ -65,6 +65,7 @@ const PURPOSES = {
   loot: "Loot, rare-item and currency acquisition signals",
   minimap: "Minimap buttons and compartment integration",
   petbattles: "Pet battle state and progression signals",
+  profession: "Profession skill and recipe acquisition signals",
   prey: "Prey hunt state and progression signals",
   quest: "Quest lifecycle and objective progress",
   reputation: "Reputation, friendship and renown progression",

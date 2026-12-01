@@ -564,6 +564,12 @@
           "params": []
         },
         {
+          "name": "OnBloodlust",
+          "params": [
+            "fn"
+          ]
+        },
+        {
           "name": "OnCrit",
           "params": [
             "fn"
@@ -600,6 +606,18 @@
           ]
         },
         {
+          "name": "OnGroupMemberDied",
+          "params": [
+            "fn"
+          ]
+        },
+        {
+          "name": "OnInterrupt",
+          "params": [
+            "fn"
+          ]
+        },
+        {
           "name": "OnKill",
           "params": [
             "fn"
@@ -631,6 +649,12 @@
         },
         {
           "name": "OnPlayerHealed",
+          "params": [
+            "fn"
+          ]
+        },
+        {
+          "name": "OnPowerInfusion",
           "params": [
             "fn"
           ]
@@ -2101,6 +2125,41 @@
       "authorable": true,
       "preview": "fixture-driven",
       "docs": null,
+      "safety": [
+        "read-only",
+        "event-integration"
+      ]
+    },
+    {
+      "module": "profession",
+      "getter": "RGX:GetProfession()",
+      "global": null,
+      "owner": "modules/profession/profession.lua",
+      "category": "game",
+      "stability": "stable",
+      "flavors": null,
+      "methods": [
+        {
+          "name": "Cleanup",
+          "params": []
+        },
+        {
+          "name": "OnRecipeLearned",
+          "params": [
+            "fn"
+          ]
+        },
+        {
+          "name": "OnSkillUp",
+          "params": [
+            "fn"
+          ]
+        }
+      ],
+      "introduced": null,
+      "authorable": true,
+      "preview": "fixture-driven",
+      "docs": "docs/API.md#profession-rgxgetprofession",
       "safety": [
         "read-only",
         "event-integration"
