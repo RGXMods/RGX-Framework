@@ -2,6 +2,11 @@
 
 ## Current Release
 
+### [v2.24.0](changelogs/2.24.0.md) - 2026-12-01
+
+- `UI:CreatePillTabs(parent, opts)` renders a row of rounded chip buttons for sub-category navigation. One chip is selected at a time; clicks report the index through `onSelect`, `SetSelected`/`GetSelected` drive it programmatically, and the chips repaint on a theme change using the active brand colours.
+- `UI:CreatePager` accepts `tabs` (one label per page). A labelled pager replaces the Prev/Next row with the chip row, keeps `SetPage`/`Next`/`Prev` and `onPageChanged` unchanged, and exposes the row as `pager.pillTabs`. Pagers without labels render exactly as before.
+
 ### [v2.23.0](changelogs/2.23.0.md) - 2026-12-01
 
 - `RGXCombat` adds `OnGroupMemberDied`, `OnBloodlust`, `OnPowerInfusion` and `OnInterrupt`. Group death uses an accessible roster cache and never fires for the player, an unknown unit or a restricted GUID. Bloodlust and Power Infusion fire only on a false-to-true transition using `RGXAuras` accessible-only lookups. Interrupts correlate a recognized player/pet interrupt with the target's interrupted cast or stopped channel within 0.25 seconds.

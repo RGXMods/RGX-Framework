@@ -2947,6 +2947,13 @@
           ]
         },
         {
+          "name": "CreatePillTabs",
+          "params": [
+            "parent",
+            "opts"
+          ]
+        },
+        {
           "name": "CreatePreviewFrame",
           "params": [
             "parent",

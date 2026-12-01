@@ -1,6 +1,6 @@
 # RGX-Framework
 
-The `v2.23.0` release adds reusable combat callbacks (group death, Bloodlust, Power Infusion, interrupts) and registry-only profession skill-up and recipe-learned callbacks. See the [release notes](docs/changelogs/2.23.0.md).
+The `v2.24.0` release adds pill-tab sub-category navigation and lets a pager render labelled chips instead of Prev/Next. See the [release notes](docs/changelogs/2.24.0.md).
 
 **One dependency. Everything your addon suite needs.**
 
@@ -13,7 +13,7 @@ system. It is not a player-facing addon; it loads silently and exposes an API.
 ---
 
 ## Quick Start
-**Latest published release:** [`v2.23.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.23.0)
+**Latest published release:** [`v2.24.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.24.0)
 
 **1. Declare the dependency:**
 

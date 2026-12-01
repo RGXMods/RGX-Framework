@@ -1,8 +1,8 @@
 # Distribution
 
 
-The `v2.23.0` release adds reusable combat callbacks and a registry-only
-profession callback module for consumer addons.
+The `v2.24.0` release adds pill-tab sub-category navigation for consumer
+options pages.
 
 RGX-Framework publishes one product: the WoW addon framework. Node tooling,
 schemas, documentation, references, and future Studio code never belong in the
@@ -10,21 +10,21 @@ World of Warcraft addon archive.
 
 ## Current Release
 
-[`v2.23.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.23.0)
+[`v2.24.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.24.0)
 publishes exactly two GitHub assets:
 
 | Asset | Purpose |
 |---|---|
-| `RGX-Framework-v2.23.0.zip` | The only product archive; install this addon |
+| `RGX-Framework-v2.24.0.zip` | The only product archive; install this addon |
 | `release.json` | In-house packager metadata for automation |
 
-The `v2.23.0` ZIP is expected to contain one `RGX-Framework/` root and exactly 112
+The `v2.24.0` ZIP is expected to contain one `RGX-Framework/` root and exactly 112
 runtime files. Verify the asset and digest after publishing with
 GitHub CLI:
 
 ```bash
-gh release view v2.23.0 --repo RGXMods/RGX-Framework --json assets \
-  --jq '.assets[] | select(.name == "RGX-Framework-v2.23.0.zip") | .digest'
+gh release view v2.24.0 --repo RGXMods/RGX-Framework --json assets \
+  --jq '.assets[] | select(.name == "RGX-Framework-v2.24.0.zip") | .digest'
 ```
 
 CurseForge is the currently configured addon service. Wago is configured with

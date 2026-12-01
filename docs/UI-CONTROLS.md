@@ -479,6 +479,39 @@ are available as `group.buttons[1]` and `group.buttons[2]`.
 inset (8px) and centers it vertically on the control rather than its label.
 Framework sliders and font dropdowns use this automatically.
 
+### `UI:CreatePillTabs(parent, opts)` → `bar`
+
+Pill-shaped sub-category buttons for option pages that split into more than one
+page or filter. One chip is selected at a time; the selected chip takes the mod's
+primary ring and tinted fill, the others use the quiet border and subtext.
+
+```lua
+local bar = UI:CreatePillTabs(host, {
+  items = { "Combat", "Alerts", "Music" },
+  selected = 1,
+  onSelect = function(index) pager:SetPage(index) end,
+})
+```
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `opts.items` | table | Yes | `{}` | Labels (strings, or tables with `label`) |
+| `opts.selected` | number | No | `1` | Starting chip |
+| `opts.onSelect` | function | No | — | Called with the clicked index |
+| `opts.height` | number | No | `22` | Chip height; the corner radius is half of it |
+| `opts.gap` | number | No | `6` | Space between chips |
+| `opts.padX` | number | No | `12` | Horizontal padding inside a chip |
+
+`bar:SetSelected(index)` clamps to the available chips, `bar:GetSelected()`
+returns the current chip, `bar.buttons` holds the chip frames and
+`bar.Refresh()` repaints. The bar registers with `Design:OnThemeChanged`, so a
+theme or brand change recolours it without a rebuild.
+
+`UI:CreatePager(parent, { pages = n, tabs = { ... } })` uses the same chips for
+paging: the Prev/Next row is hidden, chip clicks call `SetPage`, and the row is
+returned as `pager.pillTabs`. Pagers without `tabs` are unchanged.
+
+
 ### `UI:CreateCloseButton(parent, opts)` → `button`
 
 The framework's standard window close ("X") button, attachable to any
