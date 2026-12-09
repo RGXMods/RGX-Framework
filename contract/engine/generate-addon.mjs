@@ -346,7 +346,7 @@ function generateAddonToc(spec) {
   const dbName = spec.dbName || defaultDbName(name);
   const minFrameworkVersion = computeFrameworkMinVersion(spec);
   const out = [];
-  out.push(`## Interface: ${spec.interface ?? 120105}`);
+  out.push(`## Interface: ${spec.interface ?? 120107}`);
   out.push(`## Title: ${luaComment(spec.title ?? name)}`);
   out.push(`## RequiredDeps: RGX-Framework`);
   out.push(`## X-RGX-Contract-Format: ${CONTRACT_FORMAT_VERSION}`);

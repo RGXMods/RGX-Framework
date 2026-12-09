@@ -92,7 +92,7 @@ Anything beyond one line (style objects, standalone selectors, previews) lives i
 
 ```lua
 -- .toc file
-## Interface: 120105
+## Interface: 120107
 ## Title: MyAddon
 ## RequiredDeps: RGX-Framework
 ## SavedVariables: MyAddonDB

@@ -12,8 +12,8 @@
     {
       "id": "retail-ui",
       "flavor": "retail",
-      "build": "12.1.5.70961",
-      "commit": "ab5cb850a3f65e742959e379c4689353a2f4549f",
+      "build": "12.1.7.71319",
+      "commit": "440c243e015489ff216f2f57a92530ee10643c2d",
       "root": ".reference/wow-ui-source/retail/Interface/AddOns/Blizzard_APIDocumentationGenerated/"
     },
     {
@@ -26,8 +26,8 @@
     {
       "id": "retail-dump",
       "flavor": "retail",
-      "build": "12.1.5.70448",
-      "commit": "f3b334b33bd19fa6a0250f7922ecfa83db7fe356",
+      "build": "12.1.7.71263",
+      "commit": "e0ce0084f987ec53882e51491f9c37281bcad1be",
       "root": ".reference/wow-api-dump/retail/Resources/"
     }
   ],

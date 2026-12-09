@@ -305,7 +305,7 @@ local myObj = DataBroker:NewDataObject("MyAddon", {
 ### MyAddon.toc
 
 ```toc
-## Interface: 120105
+## Interface: 120107
 ## Title: MyAddon
 ## Author: Me
 ## Version: 1.0.0

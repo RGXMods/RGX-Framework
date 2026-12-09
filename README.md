@@ -1,6 +1,6 @@
 # RGX-Framework
 
-The `v2.25.0` release adds incoming-crit-heal and encounter-start combat callbacks and keeps slider thumbs inside their track at the extremes. See the [release notes](docs/changelogs/2.25.0.md).
+The `v2.25.1` release moves the Retail Interface to `120107` (client 12.1.7.71319) so the addon no longer shows as out of date on current Retail. See the [release notes](docs/changelogs/2.25.1.md).
 
 **One dependency. Everything your addon suite needs.**
 
@@ -13,7 +13,7 @@ system. It is not a player-facing addon; it loads silently and exposes an API.
 ---
 
 ## Quick Start
-**Latest published release:** [`v2.25.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.25.0)
+**Latest published release:** [`v2.25.1`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.25.1)
 
 **1. Declare the dependency:**
 
@@ -277,7 +277,7 @@ RGX-Framework publishes only the framework addon package. See
 
 ## Compatibility
 
-- **Clients:** Retail `120105`, WoW Forever (beta) `16001`, Classic Era `11509`, TBC `20506`, Wrath/Titan `38002`, Cataclysm `40402`, Mists `50504`
+- **Clients:** Retail `120107`, WoW Forever (beta) `16001`, Classic Era `11509`, TBC `20506`, Wrath/Titan `38002`, Cataclysm `40402`, Mists `50504`
 - **Distribution:** one runtime-only addon package; see [Distribution](docs/DISTRIBUTION.md)
 - `C_AddOns.GetAddOnMetadata` and `GetAddOnMetadata` both handled
 - `ColorPickerFrame` old API and `ColorPickerInteraction` new API both handled

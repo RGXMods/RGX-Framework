@@ -92,7 +92,7 @@ function wagoType(flavor) {
   return flavor;
 }
 
-// Interface number -> patch name used by CurseForge and Wago (120105 -> "12.1.5", 16001 -> "1.60.1").
+// Interface number -> patch name used by CurseForge and Wago (120107 -> "12.1.7", 16001 -> "1.60.1").
 export function patchName(wowInterface) {
   const n = Number(wowInterface);
   if (!Number.isFinite(n) || n <= 0) return "";

@@ -2,6 +2,11 @@
 
 ## Current Release
 
+### [v2.25.1](changelogs/2.25.1.md) - 2026-12-09
+
+- Retail Interface `120107` (client `12.1.7.71319`) replaces `120105`, so the addon stops showing as out of date on current Retail. The shared TOC list `120107, 16001, 11509` still covers Retail, WoW Forever and Classic Era from one file.
+- Reference pins, CI expectations and every published interface surface moved together; no runtime changes.
+
 ### [v2.25.0](changelogs/2.25.0.md) - 2026-12-09
 
 - New combat callbacks: `OnCritHealReceived` for heals critting on the player and `OnEncounterStart` for the boss pull.

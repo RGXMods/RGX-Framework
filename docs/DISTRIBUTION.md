@@ -1,7 +1,7 @@
 # Distribution
 
 
-The `v2.25.0` release adds incoming-crit-heal and encounter-start callbacks and keeps
+The `v2.25.1` release declares Retail Interface `120107` (client 12.1.7.71319) and keeps
 pill-tab navigation above descriptive text.
 
 RGX-Framework publishes one product: the WoW addon framework. Node tooling,
@@ -10,21 +10,21 @@ World of Warcraft addon archive.
 
 ## Current Release
 
-[`v2.25.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.25.0)
+[`v2.25.1`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.25.1)
 publishes exactly two GitHub assets:
 
 | Asset | Purpose |
 |---|---|
-| `RGX-Framework-v2.25.0.zip` | The only product archive; install this addon |
+| `RGX-Framework-v2.25.1.zip` | The only product archive; install this addon |
 | `release.json` | In-house packager metadata for automation |
 
-The `v2.25.0` ZIP is expected to contain one `RGX-Framework/` root and exactly 112
+The `v2.25.1` ZIP is expected to contain one `RGX-Framework/` root and exactly 112
 runtime files. Verify the asset and digest after publishing with
 GitHub CLI:
 
 ```bash
-gh release view v2.25.0 --repo RGXMods/RGX-Framework --json assets \
-  --jq '.assets[] | select(.name == "RGX-Framework-v2.25.0.zip") | .digest'
+gh release view v2.25.1 --repo RGXMods/RGX-Framework --json assets \
+  --jq '.assets[] | select(.name == "RGX-Framework-v2.25.1.zip") | .digest'
 ```
 
 CurseForge is the currently configured addon service. Wago is configured with
@@ -44,7 +44,7 @@ All flavor TOCs ship together and declare the same framework version:
 
 | Client | TOC | Interface |
 |---|---|---:|
-| Retail | `RGX-Framework.toc` | `120105` |
+| Retail | `RGX-Framework.toc` | `120107` |
 | WoW Forever (beta) | `RGX-Framework.toc` | `16001` |
 | Classic Era | `RGX-Framework_Vanilla.toc` | `11509` |
 | TBC Classic | `RGX-Framework_TBC.toc` | `20506` |
@@ -52,7 +52,7 @@ All flavor TOCs ship together and declare the same framework version:
 | Cataclysm | `RGX-Framework_Cata.toc` | `40402` |
 | Mists Classic | `RGX-Framework_Mists.toc` | `50504` |
 
-The base TOC declares `120105, 16001, 11509` together (single-TOC style),
+The base TOC declares `120107, 16001, 11509` together (single-TOC style),
 so Forever loads without a `_Mainline.toc` that would double-load there.
 
 ### Forever client identity

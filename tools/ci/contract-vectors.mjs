@@ -87,7 +87,7 @@ export const tocCases = [
     name: "basic TOC with db",
     spec: { name: "MyAddon", db: { enabled: true } },
     expected: [
-      "## Interface: 120105",
+      "## Interface: 120107",
       "## Title: MyAddon",
       "## RequiredDeps: RGX-Framework",
       "## X-RGX-Contract-Format: 1",
@@ -100,7 +100,7 @@ export const tocCases = [
     name: "hyphenated name derives dbName",
     spec: { name: "RGX-Hello", db: {} },
     expected: [
-      "## Interface: 120105",
+      "## Interface: 120107",
       "## Title: RGX-Hello",
       "## RequiredDeps: RGX-Framework",
       "## X-RGX-Contract-Format: 1",
@@ -113,7 +113,7 @@ export const tocCases = [
     name: "no db omits SavedVariables",
     spec: { name: "NoDb" },
     expected: [
-      "## Interface: 120105",
+      "## Interface: 120107",
       "## Title: NoDb",
       "## RequiredDeps: RGX-Framework",
       "## X-RGX-Contract-Format: 1",
@@ -138,7 +138,7 @@ export const tocCases = [
     name: "declarative pages keep the contract floor",
     spec: { name: "PagedAddon", db: {}, pages: [{ page: "Basics", cards: [{ card: "Display", controls: ["toggle enabled"] }] }] },
     expected: [
-      "## Interface: 120105",
+      "## Interface: 120107",
       "## Title: PagedAddon",
       "## RequiredDeps: RGX-Framework",
       "## X-RGX-Contract-Format: 1",
@@ -151,7 +151,7 @@ export const tocCases = [
     name: "frameworkMinVersion override raises the provenance floor",
     spec: { name: "NewerAddon", db: {}, frameworkMinVersion: "2.10.0" },
     expected: [
-      "## Interface: 120105",
+      "## Interface: 120107",
       "## Title: NewerAddon",
       "## RequiredDeps: RGX-Framework",
       "## X-RGX-Contract-Format: 1",
