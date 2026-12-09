@@ -21,13 +21,27 @@ function add(file) {
  const bytes=readFileSync(full);files.set(key,bytes);
   if(key.endsWith('.xml'))for(const m of bytes.toString('utf8').replace(/<!--[\s\S]*?-->/g,'').matchAll(/<(?:Script|Include)\b[^>]*\bfile\s*=\s*["']([^"']+)["']/gi)){const ref=m[1];add(existsSync(resolve(root,ref.replaceAll('\\','/')))?ref:join(dirname(key),ref));}
 }
-add(tocName);
-const toc=files.get(tocName.replaceAll('\\','/')).toString('utf8');
-const version=toc.match(/^## Version:\s*(\S+)/m)?.[1]?.replace(/^v/,'');
+// A multi-client addon ships sibling TOCs (BLU_Forever.toc, BLU_Vanilla.toc,
+// BLU_TBC.toc, BLU_Mists.toc). The client picks one of them, so the archive
+// must carry every sibling and the manifests those siblings load. Following
+// only the primary TOC silently produces a Retail-only package.
+const primaryToc=basename(tocName);
+const tocNames=[primaryToc,...readdirSync(root)
+  .filter(name=>name!==primaryToc&&name.endsWith('.toc')
+    &&(name.startsWith(folder+'_')||name.startsWith(folder+'-')))
+  .sort()];
+for(const name of tocNames)add(name);
+const primaryText=files.get(primaryToc.replaceAll('\\','/')).toString('utf8');
+const version=primaryText.match(/^## Version:\s*(\S+)/m)?.[1]?.replace(/^v/,'');
 assert(version,'TOC Version missing');
-for(const line of toc.split(/\r?\n/)) {
-  const file=line.trim().replace(/^\[AllowLoadGameType[^\]]*\]\s*/,'').replace(/\s*\[AllowLoadGameType[^\]]*\]\s*$/,'').trim();
-  if(file && !file.startsWith('#'))add(file);
+for(const name of tocNames) {
+  const text=files.get(name.replaceAll('\\','/')).toString('utf8');
+  const siblingVersion=text.match(/^## Version:\s*(\S+)/m)?.[1]?.replace(/^v/,'');
+  if(siblingVersion)assert.equal(siblingVersion,version,`${name} Version does not match ${primaryToc}`);
+  for(const line of text.split(/\r?\n/)) {
+    const file=line.trim().replace(/^\[AllowLoadGameType[^\]]*\]\s*/,'').replace(/\s*\[AllowLoadGameType[^\]]*\]\s*$/,'').trim();
+    if(file && !file.startsWith('#'))add(file);
+  }
 }
 // The client loads a root Bindings.xml from the addon folder without a TOC entry (Blizzard's own addons ship one
 // their TOC never lists), so it is part of the runtime graph.

@@ -70,4 +70,35 @@ const unsafe=command();assert.notEqual(unsafe.status,0);assert.match(unsafe.stde
   assert.equal(command().status,0);
   assert(markedArchive.equals(readFileSync(join(out,'TestAddon-v1.0.0-beta.1.zip'))),'the folder marker preserves deterministic packaging');
 }
-console.log('CONSUMER PACKER OK recursive XML, conditional entries, assets/license, tooling exclusion, deterministic ZIP, escape rejection, root Bindings.xml, user-sound folder marker');
+// A multi-client addon ships sibling TOCs. The archive must carry every sibling
+// and the manifests they load, not only the primary TOC's graph.
+{
+  const multi=join(tmp,'multi'),multiOut=join(tmp,'multi-out');
+  const put=(path,contents)=>{const full=join(multi,path);mkdirSync(dirname(full),{recursive:true});writeFileSync(full,contents);};
+  put('MultiAddon.toc','## Interface: 120107\n## Version: 3.0.0\nMultiAddon.xml\n');
+  put('MultiAddon.xml','<Ui><Script file="code/shared.lua"/><Script file="code/retail.lua"/></Ui>');
+  put('MultiAddon_Forever.toc','## Interface: 16001\n## Version: 3.0.0\nMultiAddon_Forever.xml\n');
+  put('MultiAddon_Forever.xml','<Ui><Script file="code/shared.lua"/><Script file="code/forever.lua"/></Ui>');
+  put('MultiAddon_Vanilla.toc','## Interface: 11509\n## Version: 3.0.0\nMultiAddon_Classic.xml\n');
+  put('MultiAddon_TBC.toc','## Interface: 20506\n## Version: 3.0.0\nMultiAddon_Classic.xml\n');
+  put('MultiAddon_Mists.toc','## Interface: 50504\n## Version: 3.0.0\nMultiAddon_Classic.xml\n');
+  put('MultiAddon_Classic.xml','<Ui><Script file="code/shared.lua"/><Script file="code/classic.lua"/></Ui>');
+  for(const name of ['shared','retail','forever','classic'])put(`code/${name}.lua`,'local x = 1');
+  put('Unrelated.toc','## Interface: 120107\n## Version: 3.0.0\nUnrelated.xml\n');
+  put('Unrelated.xml','<Ui><Script file="code/unrelated.lua"/></Ui>');
+  put('code/unrelated.lua','local x = 1');
+  const runMulti=()=>spawnSync(process.execPath,[join(root,'tools/release/build-addon-package.mjs'),multi,'MultiAddon.toc',multiOut],{encoding:'utf8'});
+  const built=runMulti();assert.equal(built.status,0,built.stderr);
+  const multiEntries=unzipSync(readFileSync(join(multiOut,'MultiAddon-v3.0.0.zip')));
+  for(const name of ['MultiAddon.toc','MultiAddon_Forever.toc','MultiAddon_Vanilla.toc','MultiAddon_TBC.toc','MultiAddon_Mists.toc',
+    'MultiAddon.xml','MultiAddon_Forever.xml','MultiAddon_Classic.xml',
+    'code/shared.lua','code/retail.lua','code/forever.lua','code/classic.lua'])
+    assert(multiEntries[`MultiAddon/${name}`],`the multi-client archive carries ${name}`);
+  assert(!multiEntries['MultiAddon/Unrelated.toc']&&!multiEntries['MultiAddon/code/unrelated.lua'],
+    'TOCs that do not belong to this addon stay out');
+  put('MultiAddon_Forever.toc','## Interface: 16001\n## Version: 2.9.9\nMultiAddon_Forever.xml\n');
+  const mismatch=runMulti();
+  assert.notEqual(mismatch.status,0,'a sibling TOC with a different version is rejected');
+  assert.match(mismatch.stderr,/does not match MultiAddon\.toc/);
+}
+console.log('CONSUMER PACKER OK recursive XML, conditional entries, assets/license, tooling exclusion, deterministic ZIP, escape rejection, root Bindings.xml, user-sound folder marker, sibling client TOCs');

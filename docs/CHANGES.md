@@ -2,6 +2,13 @@
 
 ## Current Release
 
+### [v2.25.2](changelogs/2.25.2.md) - 2026-12-09
+
+- `build-addon-package` now packages every sibling client TOC and every manifest those TOCs load. A multi-client consumer archive no longer silently ships only the client named on the command line.
+- A sibling TOC whose `## Version` differs from the primary TOC now fails the build instead of producing a mixed-version archive.
+- Regression coverage builds a five-TOC fixture and asserts every TOC, manifest and script survives packaging.
+- No runtime changes; supported interfaces are unchanged from v2.25.1.
+
 ### [v2.25.1](changelogs/2.25.1.md) - 2026-12-09
 
 - Retail Interface `120107` (client `12.1.7.71319`) replaces `120105`, so the addon stops showing as out of date on current Retail. The shared TOC list `120107, 16001, 11509` still covers Retail, WoW Forever and Classic Era from one file.
