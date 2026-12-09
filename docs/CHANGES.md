@@ -2,6 +2,11 @@
 
 ## Current Release
 
+### [v2.25.3](changelogs/2.25.3.md) - 2026-12-09
+
+- Declarative option-page cards accept an optional `description` string, rendered as a small muted wrapped label at the top of the card before its controls. The `cardNode` schema, DECLARATIVE-API docs and the declarative layout runtime fixture cover the new key.
+- No runtime behavior changes for existing addons; supported interfaces are unchanged from v2.25.2.
+
 ### [v2.25.2](changelogs/2.25.2.md) - 2026-12-09
 
 - `build-addon-package` now packages every sibling client TOC and every manifest those TOCs load. A multi-client consumer archive no longer silently ships only the client named on the command line.

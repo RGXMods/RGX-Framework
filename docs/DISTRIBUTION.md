@@ -1,9 +1,9 @@
 # Distribution
 
 
-The `v2.25.2` release fixes the shared consumer packager so a multi-client addon
-ships every sibling TOC and every manifest those TOCs load. Runtime behavior and
-the supported interfaces are unchanged from `v2.25.1`.
+The `v2.25.3` release adds optional per-card descriptions to declarative
+option pages. Runtime behavior and the supported interfaces are unchanged from
+`v2.25.3`.
 
 RGX-Framework publishes one product: the WoW addon framework. Node tooling,
 schemas, documentation, references, and future Studio code never belong in the
@@ -11,21 +11,21 @@ World of Warcraft addon archive.
 
 ## Current Release
 
-[`v2.25.2`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.25.2)
+[`v2.25.3`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.25.3)
 publishes exactly two GitHub assets:
 
 | Asset | Purpose |
 |---|---|
-| `RGX-Framework-v2.25.2.zip` | The only product archive; install this addon |
+| `RGX-Framework-v2.25.3.zip` | The only product archive; install this addon |
 | `release.json` | In-house packager metadata for automation |
 
-The `v2.25.2` ZIP is expected to contain one `RGX-Framework/` root and exactly 112
+The `v2.25.3` ZIP is expected to contain one `RGX-Framework/` root and exactly 112
 runtime files. Verify the asset and digest after publishing with
 GitHub CLI:
 
 ```bash
-gh release view v2.25.2 --repo RGXMods/RGX-Framework --json assets \
-  --jq '.assets[] | select(.name == "RGX-Framework-v2.25.2.zip") | .digest'
+gh release view v2.25.3 --repo RGXMods/RGX-Framework --json assets \
+  --jq '.assets[] | select(.name == "RGX-Framework-v2.25.3.zip") | .digest'
 ```
 
 CurseForge is the currently configured addon service. Wago is configured with

@@ -1,6 +1,6 @@
 # RGX-Framework
 
-The `v2.25.2` release makes the shared release packager keep every client TOC and manifest in one consumer archive, so a single download installs on every supported client. The Retail interface remains `120107` (client 12.1.7.71319). See the [release notes](docs/changelogs/2.25.2.md).
+The `v2.25.3` release adds optional per-card descriptions to declarative option pages, rendered as a small muted label above the card controls. The Retail interface remains `120107` (client 12.1.7.71319). See the [release notes](docs/changelogs/2.25.3.md).
 
 **One dependency. Everything your addon suite needs.**
 
@@ -13,7 +13,7 @@ system. It is not a player-facing addon; it loads silently and exposes an API.
 ---
 
 ## Quick Start
-**Latest published release:** [`v2.25.2`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.25.2)
+**Latest published release:** [`v2.25.3`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.25.3)
 
 **1. Declare the dependency:**
 
