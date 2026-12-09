@@ -501,6 +501,7 @@ local bar = UI:CreatePillTabs(host, {
 | `opts.height` | number | No | `22` | Chip height; the corner radius is half of it |
 | `opts.gap` | number | No | `6` | Space between chips |
 | `opts.padX` | number | No | `12` | Horizontal padding inside a chip |
+| `opts.align` | string | No | `"left"` | `"center"` centers the complete chip row and reflows on resize |
 
 `bar:SetSelected(index)` clamps to the available chips, `bar:GetSelected()`
 returns the current chip, `bar.buttons` holds the chip frames and
@@ -510,6 +511,11 @@ theme or brand change recolours it without a rebuild.
 `UI:CreatePager(parent, { pages = n, tabs = { ... } })` uses the same chips for
 paging: the Prev/Next row is hidden, chip clicks call `SetPage`, and the row is
 returned as `pager.pillTabs`. Pagers without `tabs` are unchanged.
+
+`opts.tabAlign = "center"` centers the row. Set `opts.tabHost` to a separate
+frame to place the row independently of the content, such as above descriptive
+text. An external host owns the navigation space, so the pager does not reserve
+another navigation row inside its content.
 
 
 ### `UI:CreateCloseButton(parent, opts)` → `button`

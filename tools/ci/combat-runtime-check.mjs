@@ -188,6 +188,29 @@ try {
     check(#critHeals == 1 and critHeals[1][1] == 2000 and critHeals[1][2] == "Regrowth",
       "player critical heal must fire OnCritHeal(2000, Regrowth)")
 
+    -- ── 5b: incoming crit heal and encounter start (#147).
+    local incoming = {}
+    Combat:OnCritHealReceived(function(amount, spellName, sourceName)
+      incoming[#incoming + 1] = { amount, spellName, sourceName }
+    end)
+    base("SPELL_HEAL", "Healer-1", "Player-1234",
+      1234, "Regrowth", 8, 2000, 0, 0, true)
+    events.COMBAT_LOG_EVENT_UNFILTERED()
+    check(#incoming == 1, "incoming critical heal must fire OnCritHealReceived once, got " .. #incoming)
+    check(incoming[1] and incoming[1][1] == 2000 and incoming[1][2] == "Regrowth",
+      "incoming critical heal must report amount and spell name")
+    check(incoming[1] and incoming[1][3] == "Source",
+      "incoming critical heal must report the source name")
+
+    local starts = {}
+    Combat:OnEncounterStart(function(id, name, diff, size)
+      starts[#starts + 1] = { id, name, diff, size }
+    end)
+    events.ENCOUNTER_START(nil, 2902, "Vexie", 16, 20)
+    check(#starts == 1 and starts[1][1] == 2902 and starts[1][2] == "Vexie"
+      and starts[1][3] == 16 and starts[1][4] == 20,
+      "ENCOUNTER_START must fire OnEncounterStart with the full payload")
+
     -- ── 6: killing blow by the player fires OnKill with the victim info.
     local kills = {}
     Combat:OnKill(function(name, guid, isPlayer) kills[#kills + 1] = { name, guid, isPlayer } end)

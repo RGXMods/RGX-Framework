@@ -33,11 +33,24 @@ try {
 
     local widget
     local methods = {}
-    methods.SetPoint = function(self, ...) self.points = {...} end
+    methods.SetPoint = function(self, ...)
+      self.points = {...}
+      self.anchors = self.anchors or {}
+      self.anchors[#self.anchors + 1] = {...}
+    end
+    methods.ClearAllPoints = function(self) self.anchors = {} end
+    methods.GetWidth = function(self) return self.width end
     methods.SetWidth = function(self, v) self.width = v end
     methods.SetHeight = function(self, v) self.height = v end
     methods.SetSize = function(self, w, h) self.width, self.height = w, h end
     methods.SetScript = function(self, name, fn) self.scripts[name] = fn end
+    methods.HookScript = function(self, name, fn)
+      local previous = self.scripts[name]
+      self.scripts[name] = function(...)
+        if previous then previous(...) end
+        fn(...)
+      end
+    end
     methods.GetScript = function(self, name) return self.scripts[name] end
     methods.Hide = function(self) self.hidden = true end
     methods.Show = function(self) self.hidden = false end
@@ -128,6 +141,57 @@ try {
     check(plain.nav.hidden ~= true, "unlabelled pager keeps Prev/Next")
     local single = UI:CreatePager(widget(), { pages = 1 })
     check(single.nav.hidden == true, "single-page pager still hides its chrome")
+
+    -- Layout choices do not alter page ownership, callbacks or frame state.
+    local centered = UI:CreatePillTabs(widget(), {
+      items = { "A", "B", "C" }, width = 320, align = "center",
+    })
+    local total = 0
+    for _, button in ipairs(centered.buttons) do total = total + button.width end
+    total = total + 6 * (#centered.buttons - 1)
+    check(centered.buttons[1].points[4] == math.floor((320 - total) / 2),
+      "center alignment positions the whole row from its measured width")
+    centered:SetWidth(500)
+    centered.scripts.OnSizeChanged()
+    check(centered.buttons[1].points[4] == math.floor((500 - total) / 2),
+      "resizing recomputes the centered offset")
+
+    for _, count in ipairs({ 1, 2, 6, 9 }) do
+      local labels = {}
+      for index = 1, count do labels[index] = "Category " .. index end
+      local externalHost = widget()
+      local calls = {}
+      local dynamic = UI:CreatePager(widget(), {
+        pages = count, tabs = labels, tabHost = externalHost, tabAlign = "center",
+        onPageChanged = function(index) calls[#calls + 1] = index end,
+      })
+      check(#dynamic.frames == count, "every declared page gets one framework frame")
+      for index, frame in ipairs(dynamic.frames) do
+        frame.savedSelection = "selection-" .. index
+        check(frame.anchors[1][5] == 0, "external navigation does not reserve duplicate content space")
+      end
+      if count > 1 then
+        check(dynamic.pillTabs.parent == externalHost, "external host owns the chip row")
+        check(#dynamic.pillTabs.buttons == count, "each page gets one navigation chip")
+        for index = 1, count do
+          dynamic.pillTabs.buttons[index].scripts.OnClick()
+          check(dynamic:GetPage() == index, "chip click selects its framework page")
+          check(dynamic.pillTabs:GetSelected() == index, "chip and page selection agree")
+          check(calls[#calls] == index, "page callback reports selected page")
+          for other, frame in ipairs(dynamic.frames) do
+            check(frame:IsShown() == (other == index), "exactly the selected page is visible")
+            check(frame.savedSelection == "selection-" .. other, "switching pages preserves frame state")
+          end
+        end
+      end
+      dynamic:SetPage(100)
+      check(dynamic:GetPage() == count, "upper page requests clamp")
+      dynamic:SetPage(-1)
+      check(dynamic:GetPage() == 1, "lower page requests clamp")
+      local before = #calls
+      dynamic:SetPage(1)
+      check(#calls == before, "reselecting the current page does not duplicate callbacks")
+    end
 
     if #errors > 0 then error(table.concat(errors, "\n")) end
     print("PILL TABS OK (chips select/repaint, labelled pager hides Prev/Next and stays in sync)")

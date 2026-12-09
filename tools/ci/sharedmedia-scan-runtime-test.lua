@@ -500,3 +500,33 @@ local function render()
 end
 
 __rgxSharedMediaScanTestResult = render()
+
+-- ── external provider discovery (#138) ─────────────────────────────────────
+-- A third-party pack ships LibStub + LibSharedMedia and registers its sounds
+-- through them. RGX neither embeds nor requires either library; it must read
+-- the public HashTable and attribute each asset to the pack's folder.
+scenario("external LibSharedMedia provider sound is bridged and pack-attributed", function()
+  local PROVIDER_PATH = "Interface\\AddOns\\SomeMediaPack\\sounds\\chime.ogg"
+  local fakeProvider = {
+    HashTable = function(_, kind)
+      if kind == "sound" then return { ["Provider Chime"] = PROVIDER_PATH } end
+      return {}
+    end,
+    RegisterCallback = function() return true end,
+  }
+  _G.LibStub = {
+    GetLibrary = function(_, name)
+      if name == "LibSharedMedia-3.0" then return fakeProvider end
+      return nil
+    end,
+  }
+  SM:Scan(true)
+  local hit
+  for _, entry in ipairs(SM:List("sound")) do
+    if entry.path == PROVIDER_PATH then hit = entry break end
+  end
+  assert(hit, "provider sound was not bridged from LibSharedMedia HashTable")
+  assert(hit.name == "Provider Chime", "provider label not preserved, got " .. tostring(hit.name))
+  assert(hit.packName == "SomeMediaPack",
+    "provider asset must be attributed to its addon folder, got " .. tostring(hit.packName))
+end)

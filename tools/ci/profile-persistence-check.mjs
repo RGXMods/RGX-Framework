@@ -235,6 +235,9 @@ await scenario("sliders restore after delayed geometry, resize and show", `
   local storage = { value = 50 }
   local numeric = RGX.UI:CreateSlider(widget(), { storage = storage, min = 0, max = 100 })
   local thumb = textures[3]
+  -- The shared stub reports every widget at the ambient width; the thumb is
+  -- a small element with a fixed size, so give it its own width.
+  function thumb:GetWidth() return 8 end
   assert(thumb.pointX == 100)
   width = 400
   local track = thumb.parent
@@ -242,17 +245,24 @@ await scenario("sliders restore after delayed geometry, resize and show", `
   assert(thumb.pointX == 200, "numeric thumb stayed at pre-layout width")
   storage.value = 75
   numeric.scripts.OnShow(numeric)
-  assert(thumb.pointX == 300 and numeric.valueLabel.text == "75", "show did not restore both position and label")
+  assert(math.abs(thumb.pointX - 298) < 0.001 and numeric.valueLabel.text == "75", "show did not restore both position and label")
+  storage.value = 0
+  numeric.scripts.OnShow(numeric)
+  assert(math.abs(thumb.pointX - 4) < 0.001, "thumb must stay inside the track at 0%")
+  storage.value = 100
+  numeric.scripts.OnShow(numeric)
+  assert(math.abs(thumb.pointX - 396) < 0.001, "thumb must stay inside the track at 100%")
   width, textures = 200, {}
   local volumeStorage = { volume = "low" }
   local volume = RGX.UI:CreateVolumeSlider(widget(), { storage = volumeStorage })
   local volumeThumb = textures[3]
+  function volumeThumb:GetWidth() return 8 end
   width = 400
   if volume.scripts.OnSizeChanged then volume.scripts.OnSizeChanged(volume, 400, 18) end
-  assert(volumeThumb.pointX == 60, "volume thumb stayed at pre-layout width")
+  assert(math.abs(volumeThumb.pointX - (4 + 392 * 0.15)) < 0.001, "volume thumb stayed at pre-layout width")
   volumeStorage.volume = "high"
   if volume.scripts.OnShow then volume.scripts.OnShow(volume) end
-  assert(volumeThumb.pointX == 340, "volume show did not restore saved state")
+  assert(math.abs(volumeThumb.pointX - (4 + 392 * 0.85)) < 0.001, "volume show did not restore saved state")
 `);
 const first = await vm();
 await scenario("scroll pages have no native bar and retain bounded wheel scrolling", `

@@ -2,6 +2,19 @@
 
 ## Current Release
 
+### [v2.25.0](changelogs/2.25.0.md) - 2026-12-09
+
+- New combat callbacks: `OnCritHealReceived` for heals critting on the player and `OnEncounterStart` for the boss pull.
+- Sliders no longer overhang their track at 0% and 100%; volume rows and full-width sliders share one thumb-travel contract.
+- Regression coverage for external LibSharedMedia sound-pack discovery.
+
+### [v2.24.1](changelogs/2.24.1.md) - 2026-12-01
+
+- Square `Design:CreateButton` borders use `Design:SetPixelBackdrop`, preserving one physical-pixel edge on all four sides at fractional positions and scales. Rounded and client-art buttons are unchanged.
+- Pill navigation supports centered rows and an external tab host above descriptive text.
+- Shaped panel border/fill endpoints snap to the same physical-pixel grid. Active and hover outlines retain their lower and right edges at fractional positions and scales.
+- Added rendered-geometry regression coverage for border pieces, recolouring and five UI scales. No shadow or second-border treatment is included.
+
 ### [v2.24.0](changelogs/2.24.0.md) - 2026-12-01
 
 - `UI:CreatePillTabs(parent, opts)` renders a row of rounded chip buttons for sub-category navigation. One chip is selected at a time; clicks report the index through `onSelect`, `SetSelected`/`GetSelected` drive it programmatically, and the chips repaint on a theme change using the active brand colours.

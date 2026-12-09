@@ -1,6 +1,6 @@
 # RGX-Framework
 
-The `v2.24.0` release adds pill-tab sub-category navigation and lets a pager render labelled chips instead of Prev/Next. See the [release notes](docs/changelogs/2.24.0.md).
+The `v2.25.0` release adds incoming-crit-heal and encounter-start combat callbacks and keeps slider thumbs inside their track at the extremes. See the [release notes](docs/changelogs/2.25.0.md).
 
 **One dependency. Everything your addon suite needs.**
 
@@ -13,7 +13,7 @@ system. It is not a player-facing addon; it loads silently and exposes an API.
 ---
 
 ## Quick Start
-**Latest published release:** [`v2.24.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.24.0)
+**Latest published release:** [`v2.25.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.25.0)
 
 **1. Declare the dependency:**
 

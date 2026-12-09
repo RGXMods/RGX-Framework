@@ -582,7 +582,19 @@
           ]
         },
         {
+          "name": "OnCritHealReceived",
+          "params": [
+            "fn"
+          ]
+        },
+        {
           "name": "OnEncounterEnd",
+          "params": [
+            "fn"
+          ]
+        },
+        {
+          "name": "OnEncounterStart",
           "params": [
             "fn"
           ]

@@ -465,3 +465,5 @@ try {
 } finally {
   lua.global.close();
 }
+
+await import("./panel-edge-geometry-check.mjs");

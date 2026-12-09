@@ -132,6 +132,32 @@ try {
       check(cancels == 1, "the shared ticker stops when the last backdrop is hidden")
       PixelUtil = nil
     end
+    -- Square action buttons use the same physical-pixel border owner as cards.
+    do
+      local routed, routedSpec = 0, nil
+      local original = D.SetPixelBackdrop
+      local realCreateFrame = CreateFrame
+      CreateFrame = function(...)
+        local frame = realCreateFrame(...)
+        frame.CreateTexture = function() return realCreateFrame() end
+        frame.CreateFontString = function() return realCreateFrame() end
+        return frame
+      end
+      D.SetPixelBackdrop = function(_, frame, spec)
+        routed = routed + 1
+        routedSpec = spec
+        frame.pixelBackdropRouted = spec
+      end
+      local button = D:WithStyle("framework", function()
+        return D:CreateButton(UIParent, "Add", 84, 24)
+      end)
+      D.SetPixelBackdrop = original
+      CreateFrame = realCreateFrame
+      check(routed == 1, "a square action button routes its border through SetPixelBackdrop exactly once")
+      check(button.border.pixelBackdropRouted == routedSpec, "the button border owns the routed pixel backdrop")
+      check(routedSpec and routedSpec.edgeFile == "Interface\\Buttons\\WHITE8x8" and routedSpec.edgeSize == 1,
+        "the square button retains its existing one-unit WHITE8x8 backdrop")
+    end
     if #failures > 0 then error(table.concat(failures, "\n")) end
     result = "THEME COLORS OK"
   `);
