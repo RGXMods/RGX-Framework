@@ -331,6 +331,7 @@ options = {
                 },
                 {
                     card = "Audio",
+                    description = "Playback and volume for addon sounds.",
                     controls = { { slider = "volume", min = 0, max = 100 } },
                 },
             },
@@ -350,6 +351,8 @@ options = {
   the grid in declaration order, balanced like `options.columns`.
 - `card` is the card title. `columns` is the card's internal control column count
   (`1` or `2`, default `1`); controls fill the card in declaration order.
+- `description` (optional) is a one-line explanation rendered at the top of the
+  card before its controls, as a small muted wrapped label.
 - Cards and controls use the same db-bound factories as plain tabs, so reopening
   a panel or changing profiles restores values and displayed control state.
 - `options.columns` still means the plain control-list column flow. It cannot be

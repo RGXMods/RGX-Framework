@@ -355,6 +355,42 @@ do
     RGX.NewDatabase = savedNewDatabase
 end
 
+-- A card description renders as a small muted label before the card's controls.
+RGXAddon("LayoutDescription", {
+    db = {},
+    options = {
+        General = {
+            {
+                page = "Basics",
+                cards = {
+                    {
+                        card = "Turn away",
+                        description = "Duels, invites and shared quests are declined.",
+                        controls = { { toggle = "enabled" } },
+                    },
+                },
+            },
+        },
+    },
+})
+RGX:FireEvent("ADDON_LOADED", "LayoutDescription")
+local descriptionPanel = capturedPanels[#capturedPanels]
+local descriptionTab = descriptionPanel.tabs[1]
+builtCards = {}
+descriptionTab.content({ width = 640 })
+local descriptionCard = builtCards[1]
+check(descriptionCard and descriptionCard.flow.added[1]
+    and descriptionCard.flow.added[1].kind == "label"
+    and descriptionCard.flow.added[1].opts.text == "Duels, invites and shared quests are declined.",
+    "a card description renders as the first label row")
+check(descriptionCard.flow.added[1].opts.size == "small"
+    and descriptionCard.flow.added[1].opts.color == "muted"
+    and descriptionCard.flow.added[1].opts.wrap == true,
+    "the description uses the small muted wrapped label style")
+check(descriptionCard.flow.added[2] and descriptionCard.flow.added[2].kind == "switch",
+    "declared controls still follow the description")
+check(descriptionCard.autoHeightCalls == 1, "the card still auto-heights once after its description and controls")
+
 _G.__rgxRuntimeLayoutTestResult = string.format(
     "LUA RUNTIME OK  declarative layout (%d checks, Lua %s)",
     checks,

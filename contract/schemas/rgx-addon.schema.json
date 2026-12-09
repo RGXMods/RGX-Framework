@@ -395,6 +395,7 @@
       "required": ["card", "controls"],
       "properties": {
         "card": { "type": "string", "minLength": 1, "description": "card title" },
+        "description": { "type": "string", "minLength": 1, "description": "optional explanatory line rendered at the top of the card before its controls" },
         "columns": { "enum": [1, 2], "description": "internal card column count" },
         "controls": {
           "type": "array",

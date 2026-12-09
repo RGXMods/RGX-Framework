@@ -682,6 +682,11 @@ local function BuildAddonOptionTabs(UI, addon, options, columns, resolveControl)
                     title = cardNode.card,
                     columns = cardNode.columns,
                 })
+                -- Optional one-line explanation rendered at the top of the card
+                -- before its controls (small muted wrapped label).
+                if type(cardNode.description) == "string" and cardNode.description ~= "" then
+                    card.flow:Add(UI:CreateLabel(card.content, { text = cardNode.description, size = "small", color = "muted", wrap = true }))
+                end
                 local cardFlows = card.flows
                 local controlBoundaries = Boundaries(#cardNode.controls, #cardFlows)
                 for controlIndex, rawControl in ipairs(cardNode.controls) do
