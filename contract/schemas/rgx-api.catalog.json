@@ -3012,7 +3012,8 @@
           "params": [
             "self",
             "parent",
-            "opts"
+            "opts",
+            "declarative"
           ]
         },
         {

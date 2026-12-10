@@ -130,6 +130,14 @@ function stubUI:CreateColorPicker(parent, opts) return widget(parent, "color", o
 function stubUI:CreateButton(parent, opts) return widget(parent, "button", opts) end
 function stubUI:CreateLabel(parent, opts) return widget(parent, "label", opts) end
 
+-- The declarative standard card is a framework-owned widget on the first tab.
+local standardCards = {}
+function stubUI:CreateStandardCard(parent, opts)
+    local card = widget(parent, "standard", opts)
+    standardCards[#standardCards + 1] = card
+    return card
+end
+
 function RGX:GetUI() return stubUI end
 function RGX:GetDropdowns() return nil end
 function RGX:GetFonts() return nil end
@@ -209,9 +217,9 @@ check(builtCards[1].autoHeightCalls == 1, "every card should auto-height exactly
 -- Build order: page one grid flows, then card flows, then page two grid/card flows.
 check(#builtFlows == 8, "the declaration should create eight flows total")
 local pageOneGridFlows = { builtFlows[1], builtFlows[2] }
-check(#pageOneGridFlows[1].added == 2 and #pageOneGridFlows[2].added == 1, "three cards should fill the two-column grid 2 + 1")
-check(pageOneGridFlows[1].added[1] == builtCards[1] and pageOneGridFlows[1].added[2] == builtCards[2], "cards should fill grid column one in declaration order")
-check(pageOneGridFlows[2].added[1] == builtCards[3], "the last card should lead grid column two")
+check(#pageOneGridFlows[1].added == 2 and #pageOneGridFlows[2].added == 2, "General and three declared cards should fill the grid 2 + 2")
+check(pageOneGridFlows[1].added[1] == standardCards[1] and pageOneGridFlows[1].added[2] == builtCards[1], "General leads column one, followed by the first declared card")
+check(pageOneGridFlows[2].added[1] == builtCards[2] and pageOneGridFlows[2].added[2] == builtCards[3], "remaining cards preserve their declaration order in column two")
 
 local displayFlows = { builtFlows[3], builtFlows[4] }
 check(#displayFlows[1].added == 2 and #displayFlows[2].added == 1, "three controls should fill the two-column card 2 + 1")
@@ -226,6 +234,11 @@ check(pager.page == 2 and pager.frames[2].shown and not pager.frames[1].shown, "
 
 local pageTwoFlow = builtFlows[7]
 check(pageTwoFlow.added[1] == builtCards[4], "the second page's card should fill its grid flow")
+check(#standardCards == 1, "the first tab receives exactly one framework standard card")
+check(#pageTwoFlow.added == 1, "later pages do not duplicate General")
+check(standardCards[1].opts.storage == layoutAddon.db, "the standard card binds to the declarative addon database")
+check(standardCards[1].opts.minimap == layoutAddon.minimapButton,
+    "the standard card uses the addon's minimap button")
 
 -- Reopen restore: the card switch keeps the same OnShow re-projection as plain tabs.
 local firstSwitch = displayFlows[1].added[1]
@@ -390,6 +403,97 @@ check(descriptionCard.flow.added[1].opts.size == "small"
 check(descriptionCard.flow.added[2] and descriptionCard.flow.added[2].kind == "switch",
     "declared controls still follow the description")
 check(descriptionCard.autoHeightCalls == 1, "the card still auto-heights once after its description and controls")
+
+-- Plain tabs get the same standard card, on the first tab only. Advanced
+-- overrides reach the real compositor, and standard = false is a true opt-out.
+do
+    standardCards, capturedPanels = {}, {}
+    local plain = RGXAddon("StandardPlain", {
+        db = {},
+        standard = { title = "Basics", description = false },
+        options = {
+            General = { { toggle = "first" } },
+            Extra = { { toggle = "second" } },
+        },
+    })
+    RGX:FireEvent("ADDON_LOADED", "StandardPlain")
+    local panel = capturedPanels[#capturedPanels]
+    panel.tabs[1].content({ width = 640 })
+    check(#standardCards == 1, "a plain first tab receives the standard card")
+    check(standardCards[1].opts.storage == plain.db, "the plain-tab standard card uses addon.db")
+    check(standardCards[1].opts.title == "Basics" and standardCards[1].opts.description == false,
+        "standard-card overrides reach UI:CreateStandardCard")
+    panel.tabs[2].content({ width = 640 })
+    check(#standardCards == 1, "later tabs do not duplicate the standard card")
+
+    standardCards, capturedPanels = {}, {}
+    RGXAddon("StandardOptOut", {
+        db = {}, standard = false, minimap = false,
+        options = { General = { { toggle = "first" } } },
+    })
+    RGX:FireEvent("ADDON_LOADED", "StandardOptOut")
+    capturedPanels[#capturedPanels].tabs[1].content({ width = 640 })
+    check(#standardCards == 0, "standard = false omits the framework standard card")
+end
+
+-- Declarative basics: options imply a minimap launcher, suite icons use their
+-- documented roles, plain family titles gain the pipe, and saved launcher
+-- choices reach creation before the panel is opened.
+do
+    local savedNewDatabase, savedGetMinimap = RGX.NewDatabase, RGX.GetMinimap
+    local minimapCalls = {}
+    local fakeButton = {}
+    function fakeButton:SetVisible(value) self.visible = value end
+    RGX.NewDatabase = function(_, _, defaults) return defaults end
+    RGX.GetMinimap = function()
+        return { Create = function(_, opts)
+            minimapCalls[#minimapCalls + 1] = opts
+            return fakeButton
+        end }
+    end
+    standardCards, capturedPanels = {}, {}
+    local basics = RGXAddon("DeclarativeBasics", {
+        db = { minimapIconEnabled = false, addonMenu = false },
+        title = "RGX Blocks",
+        options = { General = { { toggle = "enabled" } } },
+    })
+    RGX:FireEvent("ADDON_LOADED", "DeclarativeBasics")
+    local panel = capturedPanels[#capturedPanels]
+    check(#minimapCalls == 1, "options create a minimap button without a consumer minimap declaration")
+    local minimap = minimapCalls[1]
+    check(minimap and minimap.icon == "Interface\\AddOns\\RGX-Framework\\media\\round.tga",
+        "the default minimap launcher uses the RGX round mark")
+    check(minimap and minimap.enabledKey == "minimapIconEnabled" and minimap.storage == basics.db,
+        "the minimap button and standard toggle share storage and visibility key")
+    check(minimap and minimap.compartment == nil, "the Addons menu stays available independently of saved round-button visibility")
+    check(fakeButton.visible == false, "saved minimap visibility is applied after creation")
+    check(panel.title == "|cff8B1538RGX|r |cffffffff|||r |cffffffffBlocks|r",
+        "a plain RGX family title gains its branded pipe: " .. tostring(panel.title))
+    check(panel.icon == "Interface\\AddOns\\RGX-Framework\\media\\square.tga",
+        "the options header uses the RGX square mark")
+    panel.tabs[1].content({ width = 640 })
+    check(standardCards[1] and standardCards[1].opts.minimap == fakeButton,
+        "the standard card receives the created minimap button")
+
+    RGXAddon("DeclarativeNoLauncher", {
+        db = {}, minimap = false, standard = false, icon = "custom.tga",
+        title = "|cff112233Already Branded|r",
+        options = { General = { { toggle = "enabled" } } },
+    })
+    RGX:FireEvent("ADDON_LOADED", "DeclarativeNoLauncher")
+    local custom = capturedPanels[#capturedPanels]
+    check(#minimapCalls == 1, "minimap = false suppresses the implicit launcher")
+    check(custom.icon == "custom.tga", "an explicit header icon overrides the suite default")
+    check(custom.title == "|cff112233Already Branded|r", "an already-branded title is preserved")
+
+    local devIcon = "Interface\\AddOns\\RGX-Framework\\media\\logo.tga"
+    RGXAddon("RGX-Hello", { db = {}, minimap = devIcon, options = { General = {} } })
+    RGX:FireEvent("ADDON_LOADED", "RGX-Hello")
+    local devPanel = capturedPanels[#capturedPanels]
+    check(devPanel.title == "RGX-Hello" and devPanel.icon == devIcon,
+        "the developer harness keeps its hyphenated title and explicit logo")
+    RGX.NewDatabase, RGX.GetMinimap = savedNewDatabase, savedGetMinimap
+end
 
 _G.__rgxRuntimeLayoutTestResult = string.format(
     "LUA RUNTIME OK  declarative layout (%d checks, Lua %s)",

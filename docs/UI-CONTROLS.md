@@ -628,11 +628,13 @@ Create a full options panel with tab system, scroll container, and header.
 | `opts.width` | number | No | 800 | Panel width |
 | `opts.height` | number | No | 600 | Panel height |
 | `opts.version` | string | No | — | Version string shown in header |
-| `opts.author` | string | No | — | Author string shown in header |
-| `opts.website` | string | No | — | Website URL shown in header |
+| `opts.author` | string | No | TOC Author | Author line shown in header; click to copy `opts.authorEmail`, TOC X-Email or the suite default |
+| `opts.website` | string | No | TOC X-Discord | Discord line shown in header; click to copy `opts.websiteUrl`, TOC X-Discord or the suite default |
+| `opts.icon` | string | No | — | Header texture path |
+| `opts.authorEmail` / `opts.websiteUrl` / `opts.brandUrl` | string | No | suite defaults | Copy targets for the author, Discord and RGX Mods header links |
 | `opts.closeButton` | boolean | No | true | Standard window close button (hidden while embedded in Settings) |
 | `opts.style` | string | No | current style | Interface style to build the panel and its tab content in, e.g. `"materialround"`; the global choice is untouched. A panel built inside `Design:WithStyle` keeps that style for its lazily built tabs too |
-| `opts.hideTabRow` | boolean | No | false | With exactly one tab, hide the tab row so the page starts right under the header |
+| `opts.hideTabRow` | boolean | No | `true` for one tab | With exactly one tab, hide the redundant tab row so the page starts right under the header; `false` keeps the row. Multi-tab panels always keep theirs |
 
 **Returns:** Panel object with methods below.
 
@@ -821,13 +823,20 @@ RGX addon offers as tick boxes (switches are reserved for card headers), stored 
 | Key | Setting |
 |---|---|
 | `minimapIconEnabled` | Show the minimap button (applied through the button's `SetVisible`) |
+| `addonMenu` | List the addon in Blizzard's Addons minimap menu (applied through the button's `SetCompartmentVisible`) |
 | `chatOutput` | Print messages to chat (read by `RGX:CreateChat`) |
 | `loginMessage` | Print a loaded message at login (read by `RGX:CreateChat`) |
 
 Absent keys mean on. Options: `storage` (required, the addon's saved-variables
 table), `minimap` (the minimap button or a function returning it; `false` omits
-the two minimap rows), `labels` (override any string for localisation), `title`,
+the two launcher rows), `labels` (override any string for localisation), `title`,
 `description = false` (omit the muted line under the title), `loginMessage = false` (omit that tick box, for an addon where the loaded message is always shown) and `onChange(key, value)`.
+
+Declarative `RGXAddon` options put General at the top left. The round minimap
+checkbox does not affect the Addons-menu launcher. A single chat-output
+checkbox stays in General; when a welcome message exists, a separate Chat card
+groups its chat-output switch and login-message checkbox.
+`standard = false` opts out and `standard = { ... }` supplies overrides.
 
 ```lua
 local card = UI:CreateStandardCard(column, {

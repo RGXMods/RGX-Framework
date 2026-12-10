@@ -37,7 +37,7 @@
     },
     "minimap": {
       "x-rgx-ships": "today",
-      "description": "Bare: true = minimap button with default icon; string = icon texture path. The assumed left-click opens the options panel and the dragged angle persists to addon.db. Advanced: a full minimap-button opts table (tooltip, defaultAngle, onRightClick, onCtrlRight, angleKey, ...) passed through to the minimap module's Create.",
+      "description": "Bare: true = minimap button with the RGX round-mark default icon; string = icon texture path. The assumed left-click opens the options panel and the dragged angle persists to addon.db. An addon with options gets this button by default; false opts out. Advanced: a full minimap-button opts table (tooltip, defaultAngle, onRightClick, onCtrlRight, angleKey, ...) passed through to the minimap module's Create.",
       "oneOf": [
         { "type": "boolean" },
         { "type": "string", "minLength": 1 },
@@ -115,8 +115,22 @@
     },
     "title": {
       "x-rgx-ships": "today",
-      "description": "Options panel title. Defaults to the addon name (contract rule 4).",
+      "description": "Options panel title. Defaults to the addon name (contract rule 4). A plain 'RGX Name' title is presented in the family 'RGX | Name' brand form.",
       "type": "string"
+    },
+    "icon": {
+      "x-rgx-ships": "today",
+      "description": "Options-header texture path. Defaults to the explicit minimap texture when given as a string, otherwise the RGX square mark. The default minimap button uses the RGX round mark.",
+      "type": "string",
+      "minLength": 1
+    },
+    "standard": {
+      "x-rgx-ships": "today",
+      "description": "General goes at the top left of the first options page, with minimap and chat controls. If welcome is declared, a separate Chat card groups a header switch and login-message checkbox. False omits the cards. A table forwards title, label, description, login-message, minimap and callback overrides.",
+      "oneOf": [
+        { "type": "boolean" },
+        { "type": "object" }
+      ]
     },
     "options": {
       "x-rgx-ships": "today",

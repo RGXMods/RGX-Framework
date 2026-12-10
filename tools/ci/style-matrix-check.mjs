@@ -283,7 +283,9 @@ try {
       end
       -- A brand registered without a style returns to the default style when the override turns off.
       local plainBrand = D:RegisterBrand("MatrixPlain", { primary = { 0.2, 0.6, 0.4 } }, nil)
-      local plainPanel = UI:CreateOptionsPanel({ addonBrand = plainBrand, addonName = "MatrixPlain", tabs = { { text = "A", content = function() end } } })
+      -- This scenario exercises visible-tab reuse, so keep the legacy one-tab
+      -- row explicitly; single-tab rows are hidden by default now.
+      local plainPanel = UI:CreateOptionsPanel({ addonBrand = plainBrand, addonName = "MatrixPlain", hideTabRow = false, tabs = { { text = "A", content = function() end } } })
       plainPanel:SelectTab(1)
       _G.RGXFrameworkDB.themeOverride = true
       D:NotifyThemeChanged()

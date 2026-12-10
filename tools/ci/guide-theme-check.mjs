@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Framework settings page: the global Theme card (main colour, interface style, corners) appears only when an
+// Framework settings page: the global Theme card (two colour pickers and interface style) appears only when an
 // addon that follows the framework theme is loaded. Runs the real libraries/ui/guide.lua against recording stubs.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -30,6 +30,7 @@ try {
       end
       function UI:CreateLabel() return widget() end
       function UI:CreateSwitch(_, opts) captured.switch = opts return widget() end
+      function UI:CreateColorPicker(_, opts) captured[opts.label] = opts return widget() end
       function UI:CreateButtonGroup() return { buttons = { widget(), widget() }, SetPoint = function() end } end
       function UI:CreateOptionsPanel(opts) panelOpts = opts return widget() end
       local Design = design or { THEME_PRESETS = { cyan = {} }, STYLES = {}, STYLE_ORDER = {}, IsThemeOverride = function() return true end, GetThemePreset = function() return "cyan" end }
@@ -64,23 +65,32 @@ try {
       local D = { THEME_PRESETS = { cyan = {}, gold = {} }, STYLES = { framework = { label = "F" }, forever = { label = "W" } },
         STYLE_ORDER = { "framework", "forever" },
         ResolveStyle = function(_, n) return ({ framework = "framework", forever = "forever" })[n] end,
-        SetStyle = function(_, n) applied.style = n return true end,
-        SetThemePreset = function(_, n) applied.preset = n return true end,
+         SetStyle = function(_, n) applied.style = n return true end,
+         SetThemePreset = function(_, n) applied.preset = n return true end,
+         GetOverrideTheme = function(_, settings)
+           return settings.themePreset == "gold" and { primary = { 1, 0.8, 0 }, accent = { 0.8, 0.4, 0 } } or {}
+         end,
+         ApplyOverrideTheme = function(_, settings)
+           applied.primary, applied.secondary = settings.themePrimary, settings.themeSecondary
+         end,
         IsThemeOverride = function() return db.themeOverride ~= false end,
         GetThemePreset = function() return nil end, GetStyleId = function() return "framework" end }
       build({ BLU = true }, true, D, db)
       check(captured.switch.default == true, "the shared-theme switch defaults on")
-      local colour, style = captured["Main color"], captured["Interface style"]
-      check(colour and colour.value == "gold", "the colour dropdown shows the saved colour (" .. tostring(colour and colour.value) .. ")")
+      local primary, secondary, style = captured["Primary color"], captured["Secondary color"], captured["Interface style"]
+      check(not captured["Main color"], "the redundant Main color dropdown is absent")
+      check(primary and secondary and primary.storage.themePrimary.r == 1 and secondary.storage.themeSecondary.g == 0.4,
+        "unset swatches still show the saved preset fallback")
       check(style and style.value == "forever", "the style dropdown shows the saved style (" .. tostring(style and style.value) .. ")")
-      colour.onChange("cyan"); style.onChange("framework")
-      check(db.themePreset == "cyan" and db.style == "framework", "choices are saved with the override off")
-      check(applied.preset == nil and applied.style == nil, "nothing is applied live with the override off")
+      local first, second = { r = 0.2, g = 0.6, b = 0.8 }, { r = 0.9, g = 0.1, b = 0.3 }
+      primary.storage.themePrimary = first; primary.onChange(); style.onChange("framework")
+      check(db.themePrimary == first and db.themePreset == "gold" and db.style == "framework", "direct choices save without replacing the legacy preset")
+      check(applied.primary == nil and applied.style == nil, "nothing is applied live with the override off")
       db.themeOverride = true
       captured.switch.onChange(true)
-      check(applied.style == "framework" and applied.preset == "cyan", "turning the override on applies the saved choices")
-      colour.onChange("gold"); style.onChange("forever")
-      check(applied.preset == "gold" and applied.style == "forever", "with the override on, choices apply live")
+      check(applied.style == "framework" and applied.primary == first, "turning the override on applies the saved choices")
+      secondary.storage.themeSecondary = second; secondary.onChange(); style.onChange("forever")
+      check(applied.primary == first and applied.secondary == second and applied.style == "forever", "with the override on, each choice applies live")
       captured.switch.onChange(false)
       check(applied.style == "framework" and applied.preset == "cyan", "turning the override off restores the defaults")
     end

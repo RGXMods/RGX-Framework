@@ -358,6 +358,23 @@ try {
   check("option columns validate as shipped", columnsReport.valid === true, JSON.stringify(columnsReport.errors));
   check("option columns are not reported as tier4", (columnsReport.tier4KeysUsed ?? []).length === 0, JSON.stringify(columnsReport));
 
+  const standardVal = await client.callTool({
+    name: "rgx_validate_addon",
+    arguments: { opts: {
+      db: {}, icon: "Interface\\AddOns\\RGX-Framework\\media\\square.tga",
+      standard: { title: "Basics", description: false },
+      options: { General: [{ toggle: "enabled" }] },
+    } },
+  });
+  const standardReport = JSON.parse(standardVal.content[0].text);
+  check("declarative standard-card overrides and header icons validate as shipped", standardReport.valid === true, JSON.stringify(standardReport.errors));
+  check("declarative standard-card options are not reported as tier4", (standardReport.tier4KeysUsed ?? []).length === 0, JSON.stringify(standardReport));
+  const standardOptOutVal = await client.callTool({
+    name: "rgx_validate_addon",
+    arguments: { opts: { db: {}, standard: false, minimap: false, options: { General: [{ toggle: "enabled" }] } } },
+  });
+  check("declarative standard-card and minimap opt-outs validate", JSON.parse(standardOptOutVal.content[0].text).valid === true);
+
   const invalidColumnsVal = await client.callTool({
     name: "rgx_validate_addon",
     arguments: { opts: { db: {}, options: { columns: 5 } } },

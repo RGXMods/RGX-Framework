@@ -25,6 +25,12 @@ function stub:CreateScrollPage() return { GetWidth = function() return 300 end, 
 function stub:CreateFlowLayout() return { Add = function() end, Apply = function() return 0 end } end
 function stub:CreateColumns(_, n) local c = {} for i = 1, n do c[i] = {} end return unpack(c) end
 function stub:CreateOptionsPanel(opts) panels[#panels + 1] = opts return { ready = true } end
+local standardCards = {}
+function stub:CreateStandardCard(parent, opts)
+    local card = { host = parent, kind = "standard", opts = opts }
+    standardCards[#standardCards + 1] = card
+    return card
+end
 local made = {}
 local function make(kind)
   return function(_, _, opts)

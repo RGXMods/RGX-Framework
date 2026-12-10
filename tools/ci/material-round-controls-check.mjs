@@ -26,6 +26,10 @@ try {
       if k == "SetWidth" then return function(self, v) rawset(self, "w", v) end end
       if k == "SetHeight" then return function(self, v) rawset(self, "h", v) end end
       if k == "SetSize" then return function(self, w, h) rawset(self, "w", w) rawset(self, "h", h) end end
+      if k == "ClearAllPoints" then return function(self) rawset(self, "points", {}) end end
+      if k == "SetPoint" then return function(self, ...) local p = rawget(self, "points") or {} rawset(self, "points", p) p[#p + 1] = { ... } end end
+      if k == "SetMaxLines" then return function(self, n) rawset(self, "maxLines", n) end end
+      if k == "SetWordWrap" then return function(self, enabled) rawset(self, "wordWrap", enabled) end end
       if k == "SetScript" then return function(self, n, f) local sc = rawget(self, "scripts") or {} rawset(self, "scripts", sc) sc[n] = f end end
       if k == "HookScript" then return function(self, n, f) local sc = rawget(self, "scripts") or {} rawset(self, "scripts", sc) local p = sc[n] sc[n] = function(...) if p then p(...) end f(...) end end end
       if k == "GetScript" then return function(self, n) local sc = rawget(self, "scripts") return sc and sc[n] end end
@@ -102,6 +106,14 @@ try {
       return w
     end
     local round = build("materialround")
+    check(round.switch.label:GetWidth() == 110,
+      "the switch label reserves space for the status and track instead of drawing through them")
+    check(round.switch.label.wordWrap == true,
+      "the switch label wraps inside its boundary instead of being ellipsized")
+    round.switch.label.GetStringHeight = function() return 28 end
+    round.switch:GetScript("OnSizeChanged")(round.switch)
+    check(round.switch:GetHeight() == 36,
+      "the switch row grows to the measured wrapped-label height (" .. tostring(round.switch:GetHeight()) .. ")")
     check(round.switch.trackShape and round.switch.thumbShape, "materialround: the switch has a pill track and a round thumb")
     check(round.reset.shape, "materialround: the reset button is a rounded chip")
     check(round.check.checkbox.shape, "materialround: the checkbox is a rounded box")

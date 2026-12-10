@@ -296,6 +296,8 @@ local ui = {
     end,
     CreateLabel = function() return widget() end,
     CreateColorPicker = function() return widget() end,
+    -- The first declarative tab now includes the framework standard card.
+    CreateStandardCard = function() return widget() end,
     CreateButton = function(_, _, opts)
         local button = widget() button.click = opts.onClick widgets[opts.text] = button return button
     end,
@@ -313,6 +315,11 @@ local ui = {
     end,
 }
 function RGX:GetUI() return ui end
+-- Options imply a default minimap button now. This later fixture needs a
+-- neutral seam rather than EveryOrder's lifecycle-specific assertion above.
+function RGX:GetMinimap()
+    return { Create = function(_, opts) return { ready = true, opts = opts } end }
+end
 function RGX:GetFonts()
     return { AttachFontSelector = function(_, _, db, key)
         check(db == storage and key == "titleFont", "font must use the existing DB-bound selector")

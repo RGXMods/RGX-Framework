@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Panel tab row: runs the real libraries/ui/options.lua against a recording frame mock. A one-tab panel with
-// hideTabRow hides its tab button and collapses the tab area (1px, never 0) so the page starts under the header;
-// a normal panel keeps its tab row; the page content still builds in both.
+// Panel tab row: runs the real libraries/ui/options.lua against a recording frame mock. A one-tab panel hides its
+// tab button by default (issue #156) and collapses the tab area (1px, never 0); hideTabRow = false keeps the row;
+// a normal multi-tab panel always keeps its tab row; the page content still builds in every case.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,6 +26,12 @@ try {
       if k == "GetHeight" then return function(self) return rawget(self, "h") or 20 end end
       if k == "SetWidth" then return function(self, v) rawset(self, "w", v) end end
       if k == "SetHeight" then return function(self, v) rawset(self, "h", v) end end
+      if k == "SetPoint" then return function(self, ...)
+        local points = rawget(self, "points") or {}
+        rawset(self, "points", points)
+        points[#points + 1] = { ... }
+      end end
+      if k == "ClearAllPoints" then return function(self) rawset(self, "points", {}) end end
       if k == "SetSize" then return function(self, w, h) rawset(self, "w", w) rawset(self, "h", h) end end
       if k == "SetScript" then return function(self, n, f) local sc = rawget(self, "scripts") or {} rawset(self, "scripts", sc) sc[n] = f end end
       if k == "HookScript" then return function(self, n, f) local sc = rawget(self, "scripts") or {} rawset(self, "scripts", sc) local p = sc[n] sc[n] = function(...) if p then p(...) end f(...) end end end
@@ -46,8 +52,13 @@ try {
       if type(k) == "string" and k:match("^%u") then return noop end
       return nil
     end
-    widget = function(parent) return setmetatable({ parent = parent }, mt) end
-    function CreateFrame(kind, name, parent) return widget(parent) end
+    widget = function(parent, kind, name) return setmetatable({ parent = parent, kind = kind, name = name }, mt) end
+    local createdFrames = {}
+    function CreateFrame(kind, name, parent)
+      local frame = widget(parent, kind, name)
+      createdFrames[#createdFrames + 1] = frame
+      return frame
+    end
     UIParent = widget(); GameTooltip = widget(); Settings = nil
     function InCombatLockdown() return false end
     function hooksecurefunc() end
@@ -85,6 +96,7 @@ try {
     assert(_G.RGXUI.CreateStandardCard, "options.lua did not inject CreateStandardCard")
 
     local UI = _G.RGXUI
+    local D = modules.design
     local failures = {}
     local function check(ok, msg) if not ok then failures[#failures + 1] = msg end end
     local function build(opts)
@@ -115,8 +127,70 @@ try {
     local two = build({ hideTabRow = true, tabs = { { text = "A", content = function() end }, { text = "B", content = function() end } } })
     check(two.tabs[1].hidden ~= true and tabAreaHeight(two) > 1, "hideTabRow is ignored when there is more than one tab")
 
+    -- Contract change (issue #156): a single tab is no choice, so it hides by
+    -- default instead of drawing a redundant "General" button. hideTabRow =
+    -- false explicitly keeps the old affordance; multi-tab panels are unchanged.
     local lone = build({ tabs = { { text = "Only", content = function() end } } })
-    check(lone.tabs[1].hidden ~= true and tabAreaHeight(lone) > 1, "a one-tab panel keeps its tab row unless hideTabRow is set")
+    check(lone.tabs[1].hidden == true, "a one-tab panel hides its tab button by default")
+    check(tabAreaHeight(lone) == 1, "a one-tab panel collapses the tab area to 1px by default (" .. tostring(tabAreaHeight(lone)) .. ")")
+    local loneForced, builtForced = build({ hideTabRow = false, tabs = { { text = "Only", content = function() end } } })
+    check(loneForced.tabs[1].hidden ~= true and tabAreaHeight(loneForced) > 1, "hideTabRow = false keeps a one-tab row")
+    check(builtForced == 1, "the page still builds with the one-tab row forced on")
+
+    -- Header contact lines are real buttons. Clicking one opens the shared
+    -- copy box with the underlying address, not the colour-coded label text.
+    local linked = build({
+      websiteUrl = "https://discord.gg/example",
+      author = "Tester",
+      authorEmail = "author@example.com",
+      tabs = { { text = "Only", content = function() end } },
+    })
+    check(type(linked._websiteLink) == "table" and type(linked._websiteLink:GetScript("OnClick")) == "function",
+      "the Discord header line is clickable")
+    check(type(linked._authorLink) == "table" and type(linked._authorLink:GetScript("OnClick")) == "function",
+      "the author header line is clickable")
+    check(type(linked._brandLink) == "table" and type(linked._brandLink:GetScript("OnClick")) == "function",
+      "the RGX Mods header line is clickable")
+    local function copyBox()
+      for _, frame in ipairs(createdFrames) do if frame.name == "RGXCopyBox" then return frame end end
+    end
+    linked._websiteLink:GetScript("OnClick")()
+    check(copyBox() and copyBox().edit:GetText() == "https://discord.gg/example",
+      "the Discord click copies its URL")
+    linked._authorLink:GetScript("OnClick")()
+    check(copyBox() and copyBox().edit:GetText() == "author@example.com",
+      "the author click copies the email address")
+    linked._brandLink:GetScript("OnClick")()
+    check(copyBox() and copyBox().edit:GetText() == "https://rgxmods.com",
+      "the brand click copies the RGX Mods URL")
+
+    -- Material Round changes the skin, not the square theme's content geometry.
+    -- The client's heavier Classic/Forever frame art retains its extra inset.
+    local function contentPadding(style)
+      local captured
+      local factory = UI.CreateScrollPage
+      UI.CreateScrollPage = function(self, parent, height)
+        local canvas, scroll = factory(self, parent, height)
+        captured = scroll
+        return canvas, scroll
+      end
+      D:WithStyle(style, function()
+        build({ tabs = { { text = "Only", content = function(frame) frame:Text("Content") end } } })
+      end)
+      UI.CreateScrollPage = factory
+      local top, bottom
+      for _, point in ipairs(captured.points) do
+        if point[1] == "TOPLEFT" then top = point end
+        if point[1] == "BOTTOMRIGHT" then bottom = point end
+      end
+      return top[4], top[5], bottom[4], bottom[5]
+    end
+    local x, y, right, bottom = contentPadding("framework")
+    check(x == 8 and y == -8 and right == -8 and bottom == 8, "square content keeps its 8px inset")
+    x, y, right, bottom = contentPadding("materialround")
+    check(x == 8 and y == -8 and right == -8 and bottom == 8, "Material Round matches square content spacing")
+    x, y, right, bottom = contentPadding("forever")
+    check(x == 14 and y == -14 and right == -14 and bottom == 14, "game frame art retains its 14px clearance")
     check(#errors == 0, "no framework errors: " .. table.concat(errors, "; "))
     __failures = table.concat(failures, "\\n - ")
   `);

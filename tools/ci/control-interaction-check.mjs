@@ -205,6 +205,37 @@ try {
       second.scripts.OnLeave(second)
       assert(second.bg.color[1] == D:GetColor('surface')[1])
     `],
+    ["button hover and selection retain their construction-time addon brand", `
+      local previous = { D:Unpack('primary') }
+      local button, expected
+      D:WithTheme({ primary = { 0.2, 0.6, 0.4 } }, function()
+        button = UI:CreateButton({}, 'Loot')
+        expected = {
+          primary = { D:Unpack('primary') }, hover = { D:Unpack('hover') },
+          surface = { D:Unpack('surface') }, border = { D:Unpack('border') },
+          subtext = { D:Unpack('subtext') },
+        }
+      end)
+      D:SetTheme({ primary = { 0.9, 0.1, 0.2 } })
+      local function same(actual, wanted)
+        for i = 1, 3 do assert(actual[i] == wanted[i], 'color channel ' .. i) end
+      end
+      button:SetSelected(true)
+      same(button.border.borderColor, expected.primary)
+      same(button.bg.color, expected.hover)
+      same(button.label.textColor, expected.primary)
+      button.scripts.OnEnter(button)
+      same(button.border.borderColor, expected.primary)
+      same(button.bg.color, expected.hover)
+      button.scripts.OnLeave(button)
+      same(button.border.borderColor, expected.primary)
+      same(button.bg.color, expected.hover)
+      button:SetSelected(false)
+      same(button.border.borderColor, expected.border)
+      same(button.bg.color, expected.surface)
+      same(button.label.textColor, expected.subtext)
+      D:SetTheme({ primary = previous })
+    `],
     ["unbound label forwards one native checkbox click and current handler", `
       local row = UI:CreateCheckbox({}, 'Enable option')
       local calls = 0

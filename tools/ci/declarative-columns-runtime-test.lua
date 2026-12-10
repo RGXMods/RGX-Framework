@@ -58,6 +58,13 @@ function stubUI:CreateOptionsPanel(opts)
     capturedPanels[#capturedPanels + 1] = opts
     return { ready = true }
 end
+
+local standardCards = {}
+function stubUI:CreateStandardCard(parent, opts)
+    local card = { host = parent, kind = "standard", opts = opts }
+    standardCards[#standardCards + 1] = card
+    return card
+end
 function stubUI:CreateSwitch(host, opts)
     local w = widget(host, "switch", opts)
     w.scripts = {}
@@ -87,7 +94,9 @@ end
 -- columns renders through the tab content function; the panel stub captures
 -- the tabs, and the test drives the captured content directly.
 local function buildTab(name, options)
-    local addon = RGXAddon(name, { db = {}, options = options })
+    -- Keep this fixture focused on declared-control column distribution; the
+    -- framework standard card has its own placement assertions in layout tests.
+    local addon = RGXAddon(name, { db = {}, standard = false, options = options })
     RGX:FireEvent("ADDON_LOADED", name)
     check(#capturedPanels == 1, name .. " should build exactly one panel")
     local tabs = capturedPanels[1].tabs

@@ -57,7 +57,7 @@ local TAB_W = 94
 local TAB_H        = 22
 local TAB_SPACING  = 6
 local TAB_ROW_PAD  = 8
-local CONTENT_PAD_SHAPED = 14   -- inset of the cards inside a shaped (rounded / framed) content area
+local CONTENT_PAD_CLIENT_ART = 14   -- extra clearance for the game's framed content artwork
 local TAB_ROW_GAP  = 3
 local TAB_AREA_GAP = 2
 local HEADER_H     = 64
@@ -369,6 +369,7 @@ local function CreateAddHelper(frame)
     -- The helper frame stays a valid WoW frame: callers may parent manual
     -- widgets to it directly. Managed controls land in the scroll canvas.
     local UI = GetUI()
+    local D = GetDesign()
     frame._frame = frame
 
     if not (UI and UI.CreateScrollPage and UI.CreateFlowLayout) then
@@ -376,12 +377,12 @@ local function CreateAddHelper(frame)
     end
 
     local canvas, scroll = UI:CreateScrollPage(frame)
-    if scroll and frame._rgxShapedChrome and scroll.ClearAllPoints then
-        -- A shaped content area (RGX Material Round's rounded box, the game's frames) draws its own ring on
-        -- the edge: keep the cards clear of it on every side.
+    if scroll and frame._rgxShapedChrome and D and D.UsesClientArt and D:UsesClientArt() and scroll.ClearAllPoints then
+        -- Only the game's framed artwork needs extra edge clearance. Material
+        -- Round uses the same 8px content inset as the square Framework style.
         scroll:ClearAllPoints()
-        scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", CONTENT_PAD_SHAPED, -CONTENT_PAD_SHAPED)
-        scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -CONTENT_PAD_SHAPED, CONTENT_PAD_SHAPED)
+        scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", CONTENT_PAD_CLIENT_ART, -CONTENT_PAD_CLIENT_ART)
+        scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -CONTENT_PAD_CLIENT_ART, CONTENT_PAD_CLIENT_ART)
     end
     local flow = UI:CreateFlowLayout(canvas)
 
@@ -507,9 +508,31 @@ end
 -- Core validates declarations and owns lifecycle/storage. UI owns widget
 -- construction and layout; resolveControl preserves the existing string grammar
 -- and live table-list behavior without creating a second interpreter here.
-local function BuildAddonOptionTabs(UI, addon, options, columns, resolveControl)
+local function BuildAddonOptionTabs(UI, addon, options, columns, resolveControl, standard, welcome)
     local Drops = RGX:GetDropdowns()
     local tabs = {}
+
+    -- The settings every RGX addon offers (minimap toggle, chat output, login
+    -- message) belong on the addon's first tab by default, so a declarative
+    -- addon cannot ship without them. The RGXAddon `standard` key opts out
+    -- (false) or forwards overrides to UI:CreateStandardCard (table).
+    local function AddStandardCard(host, flow)
+        local opts = { description = false, loginMessage = not not welcome }
+        if type(standard) == "table" then
+            for key, value in pairs(standard) do opts[key] = value end
+        end
+        if opts.storage == nil then opts.storage = addon.db end
+        if opts.minimapEnabledKey == nil then opts.minimapEnabledKey = addon._minimapEnabledKey end
+        if opts.minimap == nil then
+            -- Resolved lazily: the minimap button is created before the panel,
+            -- but tab content is built later still, on first open.
+            opts.minimap = addon.minimapButton or false
+        end
+        local general, chat = UI:CreateStandardCard(host, opts, true)
+        flow:Add(general, { fill = true })
+        if chat then flow:Add(chat, { fill = true }) end
+        return chat and 2 or 1
+    end
 
     local function Boundaries(count, buckets)
         local perColumn, remainder = math.floor(count / buckets), count % buckets
@@ -570,7 +593,7 @@ local function BuildAddonOptionTabs(UI, addon, options, columns, resolveControl)
         elseif type(ctrl.panel_alpha) == "string" then
             w = UI:CreatePanelAlpha(host, { key = ctrl.panel_alpha, label = ctrl.label or ctrl.panel_alpha:gsub("^%l", string.upper), storage = addon.db, default = DeclaredDefault(ctrl, ctrl.panel_alpha) or 100, presets = ctrl.presets, onChange = ChangeCallback(ctrl, ctrl.panel_alpha) })
         elseif type(ctrl.textbox) == "string" then
-            w = UI:CreateTextInput(host, { key = ctrl.textbox, label = ctrl.label or ctrl.textbox:gsub("^%l", string.upper), storage = addon.db, default = DeclaredDefault(ctrl, ctrl.textbox) or "", placeholder = ctrl.placeholder, onChange = ChangeCallback(ctrl, ctrl.textbox) })
+            w = UI:CreateTextInput(host, { key = ctrl.textbox, label = ctrl.label or ctrl.textbox:gsub("^%l", string.upper), storage = addon.db, default = DeclaredDefault(ctrl, ctrl.textbox) or "", placeholder = ctrl.placeholder, onChange = ChangeCallback(ctrl, ctrl.textbox), fitWidth = true })
         elseif type(ctrl.color) == "string" then
             w = UI:CreateColorPicker(host, { key = ctrl.color, label = ctrl.label or ctrl.color:gsub("^%l", string.upper), storage = addon.db, default = DeclaredDefault(ctrl, ctrl.color) or addon.db[ctrl.color], onChange = function(r, g, b)
                 addon.db[ctrl.color] = { r = r, g = g, b = b }
@@ -598,10 +621,10 @@ local function BuildAddonOptionTabs(UI, addon, options, columns, resolveControl)
         elseif type(ctrl.section) == "string" then
             w = UI:CreateLabel(host, { text = ctrl.section, size = "normal", color = "accent" })
         end
-        if w then flow:Add(w) end
+        if w then flow:Add(w, { fill = type(ctrl.toggle) == "string" or type(ctrl.textbox) == "string" }) end
     end
 
-    local function RenderLegacyControls(frame, controls)
+    local function RenderLegacyControls(frame, controls, includeStandard)
         local canvas = UI:CreateScrollPage(frame)
         local hosts, flows
         if columns > 1 and UI.CreateColumns then
@@ -614,6 +637,7 @@ local function BuildAddonOptionTabs(UI, addon, options, columns, resolveControl)
             hosts = { canvas }
             flows = { UI:CreateFlowLayout(canvas) }
         end
+        if includeStandard then AddStandardCard(hosts[1], flows[1]) end
         -- A section heading stays with the controls under it: the list is cut into groups at each heading and
         -- whole groups are spread over the columns (the shortest column takes the next group).
         local groups, current = {}, nil
@@ -658,7 +682,7 @@ local function BuildAddonOptionTabs(UI, addon, options, columns, resolveControl)
         canvas:HookScript("OnSizeChanged", reflow)
     end
 
-    local function RenderPageLayout(frame, pages)
+    local function RenderPageLayout(frame, pages, includeStandard)
         local pager = UI:CreatePager(frame, { pages = #pages })
         for pageIndex, page in ipairs(pages) do
             local pageFrame = pager.frames[pageIndex]
@@ -675,9 +699,13 @@ local function BuildAddonOptionTabs(UI, addon, options, columns, resolveControl)
                 flows[#flows + 1] = UI:CreateFlowLayout(host)
             end
 
-            local cardBoundaries = Boundaries(#page.cards, #flows)
+            local offset = 0
+            if includeStandard and pageIndex == 1 then
+                offset = AddStandardCard(hosts[1], flows[1])
+            end
+            local cardBoundaries = Boundaries(#page.cards + offset, #flows)
             for cardIndex, cardNode in ipairs(page.cards) do
-                local slot = SlotFor(cardIndex, cardBoundaries)
+                local slot = SlotFor(cardIndex + offset, cardBoundaries)
                 local card = UI:CreateCard(hosts[slot], {
                     title = cardNode.card,
                     columns = cardNode.columns,
@@ -727,6 +755,9 @@ local function BuildAddonOptionTabs(UI, addon, options, columns, resolveControl)
     end)
     for _, tabName in ipairs(tabNames) do
         local controls = options[tabName]
+        -- The standard card lives on the first tab only (General sorts first),
+        -- never as a tab of its own.
+        local includeStandard = #tabs == 0 and standard ~= false
         tabs[#tabs + 1] = {
             text = tabName,
             content = function(frame)
@@ -735,10 +766,10 @@ local function BuildAddonOptionTabs(UI, addon, options, columns, resolveControl)
                     if IsPageNode(entry) then pageCount = pageCount + 1 end
                 end
                 if pageCount > 0 then
-                    RenderPageLayout(frame, controls)
+                    RenderPageLayout(frame, controls, includeStandard)
                     return
                 end
-                RenderLegacyControls(frame, controls)
+                RenderLegacyControls(frame, controls, includeStandard)
             end,
         }
     end
@@ -746,6 +777,97 @@ local function BuildAddonOptionTabs(UI, addon, options, columns, resolveControl)
 end
 
 -- ── CreateOptionsPanel ────────────────────────────────────────────────────────
+
+-- Click-to-copy for header contact links. Each panel gets one dialog built in
+-- its own brand/style, from the same framework dialog, input, button and label
+-- factories as the rest of its UI. The address is selected so Ctrl+C takes it.
+local function ShowCopyBox(text, title, panel)
+    local ui = assert(_G.RGXUI, "RGX UI is not ready")
+    local f = panel._copyBox
+    if not f then
+        local function Build()
+            local baseName = panel.GetName and panel:GetName() or "RGX"
+            f = ui:CreateConfigDialog(UIParent, {
+                name = baseName .. "CopyBox",
+                title = title or "Copy",
+                width = 420, height = 150,
+                strata = "FULLSCREEN_DIALOG",
+            })
+            f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+            f.heading = f.titleText
+
+            local inputRow = ui:CreateTextInput(f, { label = "", width = 356, storage = {} })
+            inputRow:SetSize(388, 24)
+            inputRow:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -48)
+            inputRow.label:Hide()
+            inputRow.resetButton:Hide()
+            f.edit = inputRow.input
+            f.edit:ClearAllPoints()
+            f.edit:SetPoint("LEFT", inputRow, "LEFT", 4, 0)
+            f.edit:HookScript("OnEscapePressed", function(self)
+                self:ClearFocus()
+                f:Hide()
+            end)
+
+            local close = ui:CreateButton(f, {
+                text = CLOSE or "Close", width = 90, height = 22,
+                onClick = function() f:Hide() end,
+            })
+            close:SetPoint("BOTTOM", f, "BOTTOM", 0, 14)
+            local hint = ui:CreateLabel(f, { text = "Press Ctrl+C to copy", size = "small", color = "muted" })
+            hint:SetPoint("BOTTOM", close, "TOP", 0, 6)
+        end
+        -- A branded panel keeps its own colors and client/framework style in
+        -- the dialog instead of falling back to stock Blizzard window art.
+        if panel._brand and type(panel._brand.Build) == "function" then
+            panel._brand:Build(Build)
+        else
+            local D = GetDesign()
+            if panel.style and D and type(D.WithStyle) == "function" then
+                D:WithStyle(panel.style, Build)
+            else
+                Build()
+            end
+        end
+        panel._copyBox = f
+        if type(UISpecialFrames) == "table" and f.GetName and f:GetName() then
+            local listed = false
+            for _, name in ipairs(UISpecialFrames) do if name == f:GetName() then listed = true break end end
+            if not listed then table.insert(UISpecialFrames, f:GetName()) end
+        end
+    end
+    f.heading:SetText(title or "Copy")
+    f.edit:SetText(text or "")
+    f:Show()
+    f.edit:SetFocus()
+    f.edit:HighlightText()
+    return f
+end
+
+-- Wrap an existing header FontString in an invisible Button with exactly the
+-- text's rect, so the layout does not move and the line becomes a copy link.
+local function LinkifyHeaderText(fontString, copyText, copyTitle, panel)
+    if not fontString then return nil end
+    local parent = fontString:GetParent()
+    local button = CreateFrame("Button", nil, parent)
+    button:SetAllPoints(fontString)
+    local r, g, b, a = fontString:GetTextColor()
+    button:SetScript("OnClick", function() ShowCopyBox(copyText, copyTitle, panel) end)
+    button:SetScript("OnEnter", function(self)
+        fontString:SetTextColor(1, 1, 1, 1)
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText("Click to copy: " .. tostring(copyText))
+            GameTooltip:Show()
+        end
+    end)
+    button:SetScript("OnLeave", function()
+        fontString:SetTextColor(r or 1, g or 1, b or 1, a or 1)
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    fontString.linkButton = button
+    return button
+end
 
 local _panelCounter = 0
 
@@ -771,7 +893,12 @@ local function CreateOptionsPanel(UI, opts)
         tabs = { { text = "", content = opts.content } }
     end
     -- A page with one tab can hide the tab row so the content starts right under the header (opts.hideTabRow).
-    local hideTabRow = singlePage or (opts.hideTabRow == true and #tabs == 1)
+    -- One tab is no choice at all, so a lone tab (usually "General") no longer draws a button row by default;
+    -- opts.hideTabRow = false keeps the old affordance for consumers that want it.
+    local function ShouldHideTabRow(count)
+        return singlePage or (count == 1 and opts.hideTabRow ~= false)
+    end
+    local hideTabRow = ShouldHideTabRow(#tabs)
     local maxPerRow  = opts.maxPerRow or 6
 
     _panelCounter = _panelCounter + 1
@@ -862,6 +989,13 @@ local function CreateOptionsPanel(UI, opts)
 
     -- Every RGX header carries the same three lines: author, the RGX Mods community link and the RGX Mods mark.
     -- Missing ones come from the TOC (Author, X-Discord) or the suite defaults; pass false to leave one out.
+    -- All three are copy links: the address behind each line is what the click copies.
+    local contactUrl = opts.websiteUrl or GetMeta(tAddonName, "X-Discord") or "discord.gg/N7kdKAHVVF"
+    if type(contactUrl) == "string" and not contactUrl:match("^https?://") then
+        contactUrl = "https://" .. contactUrl
+    end
+    local authorEmail = opts.authorEmail or GetMeta(tAddonName, "X-Email") or "donniedice@protonmail.com"
+    local brandUrl = opts.brandUrl or "https://rgxmods.com"
     if opts.author == nil then opts.author = GetMeta(tAddonName, "Author") end
     if opts.website == nil then
         local discord = GetMeta(tAddonName, "X-Discord") or "discord.gg/N7kdKAHVVF"
@@ -876,6 +1010,7 @@ local function CreateOptionsPanel(UI, opts)
         site:SetText(opts.website)
         site:SetTextColor(D:Unpack("text"))
         ApplyDefaultFont(site)
+        panel._websiteLink = LinkifyHeaderText(site, contactUrl, "Discord", panel)
     end
 
     local verText = opts.version or GetMeta(tAddonName, "Version") or ""
@@ -899,6 +1034,7 @@ local function CreateOptionsPanel(UI, opts)
         auth:SetTextColor(D:Unpack("subtext"))
         auth:SetJustifyH("RIGHT")
         ApplyDefaultFont(auth)
+        panel._authorLink = LinkifyHeaderText(auth, authorEmail, "Author email", panel)
     end
 
     if opts.brand then
@@ -908,6 +1044,7 @@ local function CreateOptionsPanel(UI, opts)
         brand:SetText(opts.brand)
         brand:SetJustifyH("RIGHT")
         ApplyDefaultFont(brand)
+        panel._brandLink = LinkifyHeaderText(brand, brandUrl, "RGX Mods", panel)
     end
 
     -- ── Close button ─────────────────────────────────────────────────────
@@ -1039,7 +1176,12 @@ local function CreateOptionsPanel(UI, opts)
         table.insert(rowGroups[row], tabBtn)
 
         local rowCount = GetRowCount(self.tabs, maxPerRow)
-        tabArea:SetHeight(GetTabContainerHeight(rowCount))
+        local rowHidden = ShouldHideTabRow(#self.tabs)
+        tabArea:SetHeight(rowHidden and 1 or GetTabContainerHeight(rowCount))
+        if rowHidden then tabBg:Hide() else tabBg:Show() end
+        for _, button in ipairs(self.tabs) do
+            if rowHidden then button:Hide() else button:Show() end
+        end
 
         RepositionTabs()
         return i
@@ -1487,6 +1629,9 @@ end
     panel._tabPool = panel._tabPool or {}
     local function RebuildTabs()
         for key in pairs(rowGroups) do rowGroups[key] = nil end
+        local rowHidden = ShouldHideTabRow(#panel.tabs)
+        tabArea:SetHeight(rowHidden and 1 or GetTabContainerHeight(GetRowCount(panel.tabs, maxPerRow)))
+        if rowHidden then tabBg:Hide() else tabBg:Show() end
         local styleKey = (D and type(D.GetStyleId) == "function" and D:GetStyleId()) or "default"
         local oldKey = panel._tabStyleKey or styleKey
         panel._tabPool[oldKey] = panel._tabPool[oldKey] or {}
@@ -1507,7 +1652,7 @@ end
                 if btn.SetActive then btn:SetActive(false) end
             end
             btn._tabInfo = info
-            if hideTabRow or not wasShown then btn:Hide() else btn:Show() end
+            if rowHidden or not wasShown then btn:Hide() else btn:Show() end
             panel.tabs[i] = btn
             rowGroups[row] = rowGroups[row] or {}
             table.insert(rowGroups[row], btn)
@@ -1591,23 +1736,23 @@ end
 
 -- ── Standard options card ────────────────────────────────────────────────────
 -- The settings every RGX addon offers, in one card, under the same storage keys, so every mod behaves alike:
---   minimapIconEnabled  show the minimap button           (opts.minimap = false omits the minimap row)
+--   minimapIconEnabled  show the minimap button           (opts.minimap = false omits both launcher rows)
+--   addonMenu           list the addon in Blizzard's Addons minimap menu
 --   chatOutput          print messages to chat            (read by RGX:CreateChat)
 --   loginMessage        print a loaded message at login   (read by RGX:CreateChat)
 -- Absent keys mean on. opts: storage (table, required), minimap (the minimap button, or a function returning it
--- because the button may not exist yet), labels (override any string for localisation), title, defaultPrefix
--- (greyed placeholder text for the prefix box), onChange(key, value).
+-- because the button may not exist yet), labels (override any string for localisation), title, onChange(key, value).
 
 local STANDARD_LABELS = {
     title = "General",
-    description = "Minimap button and chat messages.",
+    description = "Minimap button, Addons menu and chat messages.",
     minimap = "Show the minimap button",
+    addonMenu = "Show in the Addons menu",
     chat = "Print messages to chat",
     login = "Print a loaded message at login",
-    prefix = "Chat prefix",
 }
 
-local function CreateStandardCard(UI, parent, opts)
+local function CreateStandardCard(UI, parent, opts, declarative)
     opts = opts or {}
     local labels = {}
     for key, text in pairs(STANDARD_LABELS) do labels[key] = (opts.labels and opts.labels[key]) or text end
@@ -1615,10 +1760,6 @@ local function CreateStandardCard(UI, parent, opts)
     if type(storage) ~= "table" then
         error("RGX UI: CreateStandardCard needs opts.storage (the addon's saved-variables table)", 2)
     end
-
-    local card = UI:CreateCard(parent, { title = opts.title or labels.title })
-    -- Rows fill the card width. Options are tick boxes; switches are reserved for card headers.
-    local function Add(widget) card.flow:Add(widget, { fill = true }); return widget end
 
     local function Changed(key, value)
         if type(opts.onChange) == "function" then pcall(opts.onChange, key, value) end
@@ -1628,28 +1769,50 @@ local function CreateStandardCard(UI, parent, opts)
         if type(button) == "function" then button = button() end
         return button
     end
-    local function Switch(label, key, onChange)
-        return Add(UI:CreateCheckbox(card.content, label, {
-            storage = storage, key = key, default = true,
+    local function Tick(target, label, key, onChange)
+        local widget = UI:CreateCheckbox(target.content, label, {
+            storage = storage, key = key, default = true, align = "right",
             onChange = function(value) if onChange then onChange(value) end; Changed(key, value) end,
-        }))
+        })
+        target.flow:Add(widget, { fill = true })
     end
 
+    local chat
+    if declarative and opts.loginMessage ~= false then
+        chat = UI:CreateCard(parent, {
+            title = opts.labels and opts.labels.chatTitle or "Chat",
+            switch = { storage = storage, key = "chatOutput", default = true,
+                onChange = function(value) Changed("chatOutput", value) end },
+        })
+        Tick(chat, labels.login, "loginMessage")
+        chat:AutoHeight()
+        if opts.minimap == false then return chat end
+    end
+    local card = UI:CreateCard(parent, { title = opts.title or labels.title })
     if opts.description ~= false then
-        Add(UI:CreateLabel(card.content, { text = labels.description, size = "small", color = "muted", wrap = true }))
+        card.flow:Add(UI:CreateLabel(card.content, { text = labels.description, size = "small", color = "muted", wrap = true }), { fill = true })
     end
 
     if opts.minimap ~= false then
-        Switch(labels.minimap, "minimapIconEnabled", function(value)
+        Tick(card, labels.minimap, opts.minimapEnabledKey or "minimapIconEnabled", function(value)
             local button = Button()
             if button and button.SetVisible then button:SetVisible(value) end
         end)
+        -- Do not offer a launcher preference on clients without the menu.
+        local compartment = _G.AddonCompartmentFrame
+        if not declarative and compartment and type(compartment.RegisterAddon) == "function" then
+            Tick(card, labels.addonMenu, "addonMenu", function(value)
+                local button = Button()
+                if button and button.SetCompartmentVisible then button:SetCompartmentVisible(value) end
+            end)
+        end
     end
-    Switch(labels.chat, "chatOutput")
-    if opts.loginMessage ~= false then Switch(labels.login, "loginMessage") end
-
+    if not chat then
+        Tick(card, labels.chat, "chatOutput")
+        if opts.loginMessage ~= false then Tick(card, labels.login, "loginMessage") end
+    end
     card:AutoHeight()
-    return card
+    return card, chat
 end
 
 -- ── Inject into RGXUI once it's available ────────────────────────────────────
@@ -1709,8 +1872,8 @@ local function Inject()
             if btn.text then btn.text:SetTextColor(D:Unpack("subtext")) end
         end
     end
-    UI.CreateStandardCard = function(self, parent, opts)
-        return CreateStandardCard(self, parent, opts)
+    UI.CreateStandardCard = function(self, parent, opts, declarative)
+        return CreateStandardCard(self, parent, opts, declarative)
     end
     UI._BuildAddonOptionTabs = BuildAddonOptionTabs
     return true

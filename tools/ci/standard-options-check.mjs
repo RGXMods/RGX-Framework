@@ -72,6 +72,9 @@ try {
     check(#printed == n, "storage function is read on every call")
 
     -- 2. UI:CreateStandardCard ----------------------------------------------------------------------
+    -- This fixture models a client with Blizzard's Addons compartment; the
+    -- capability-gating case below models clients (including Forever) without it.
+    AddonCompartmentFrame = { RegisterAddon = function() end }
     local created = { switches = {}, inputs = {}, labels = {}, cards = {} }
     local function widget(extra) local w = extra or {} return w end
     _G.RGXUI = {
@@ -97,19 +100,22 @@ try {
     local changes = {}
     local card = _G.RGXUI:CreateStandardCard({}, { storage = store, minimap = button, defaultPrefix = "RGX AQoL",
         onChange = function(k, v) changes[#changes + 1] = k .. "=" .. tostring(v) end })
-    check(keys(created.switches) == "minimapIconEnabled,chatOutput,loginMessage", "tick boxes use the shared keys in order: " .. keys(created.switches))
+    check(keys(created.switches) == "minimapIconEnabled,addonMenu,chatOutput,loginMessage", "tick boxes use the shared keys in order: " .. keys(created.switches))
     check(#created.inputs == 0, "the chat prefix is branded and baked in, so the card offers no prefix box")
     for _, s in ipairs(created.switches) do
       check(s.opts.storage == store and s.opts.default == true, "tick box " .. s.opts.key .. " is bound to the addon storage and defaults on")
+      check(s.opts.align == "right", "standard settings align the checkbox on the right")
     end
     local allFill = true
     for _, w in ipairs(card.added) do if w.fill ~= true then allFill = false end end
     check(allFill, "every row fills the card width, so long labels do not run into the ON/OFF text")
-    check(#card.added == 4 and card.autoHeight == 1, "all rows join the card flow and the card sizes itself once (" .. #card.added .. " rows)")
+    check(#card.added == 5 and card.autoHeight == 1, "all rows join the card flow and the card sizes itself once (" .. #card.added .. " rows)")
     created.switches[1].opts.onChange(false)
     check(visible == false, "the minimap tick hides the button")
     created.switches[2].opts.onChange(false)
-    check(table.concat(changes, ";") == "minimapIconEnabled=false;chatOutput=false", "onChange reports each change: " .. table.concat(changes, ";"))
+    check(menu == false, "the Addons-menu tick removes the compartment entry")
+    created.switches[3].opts.onChange(false)
+    check(table.concat(changes, ";") == "minimapIconEnabled=false;addonMenu=false;chatOutput=false", "onChange reports each change: " .. table.concat(changes, ";"))
 
     -- the button may not exist yet (function form), and a pure-chat addon can omit the minimap row
     created.switches, created.inputs = {}, {}
@@ -126,10 +132,27 @@ try {
     check(created.switches[1].opts.label == "Chat on", "labels can be overridden for localisation")
     created.switches, created.inputs, created.labels = {}, {}, {}
     local slim = _G.RGXUI:CreateStandardCard({}, { storage = store, description = false, prefix = false })
-    check(#slim.added == 3 and #created.labels == 0 and #created.inputs == 0, "description = false and prefix = false leave only the three tick boxes (" .. #slim.added .. " rows)")
+    check(#slim.added == 4 and #created.labels == 0 and #created.inputs == 0, "description = false and prefix = false leave only the four tick boxes (" .. #slim.added .. " rows)")
     created.switches = {}
     _G.RGXUI:CreateStandardCard({}, { storage = store, description = false, prefix = false, loginMessage = false })
-    check(keys(created.switches) == "minimapIconEnabled,chatOutput", "loginMessage = false drops that tick box: " .. keys(created.switches))
+    check(keys(created.switches) == "minimapIconEnabled,addonMenu,chatOutput", "loginMessage = false drops that tick box: " .. keys(created.switches))
+
+    created.switches, created.labels = {}, {}
+    local general, chatCard = _G.RGXUI:CreateStandardCard({}, {
+      storage = store, minimap = button, description = false, loginMessage = false,
+    }, true)
+    check(general.opts.title == "General" and keys(general.added) == "minimapIconEnabled,chatOutput",
+      "a singleton chat setting joins the minimap checkbox in General")
+    check(chatCard == nil and #created.labels == 0, "no Chat card or repeated description for one chat setting")
+
+    created.switches = {}
+    general, chatCard = _G.RGXUI:CreateStandardCard({}, {
+      storage = store, minimap = button, description = false, loginMessage = true,
+    }, true)
+    check(keys(general.added) == "minimapIconEnabled", "General retains only the minimap checkbox when Chat is separate")
+    check(chatCard.opts.title == "Chat" and chatCard.opts.switch.key == "chatOutput" and keys(chatCard.added) == "loginMessage",
+      "with two settings, the Chat card has a master switch and a welcome checkbox")
+    check(keys(created.switches) == "loginMessage,minimapIconEnabled", "there is no extra Addons-menu checkbox")
 
     __failures = table.concat(failures, "\\n - ")
   `);
