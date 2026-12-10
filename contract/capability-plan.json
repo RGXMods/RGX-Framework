@@ -225,17 +225,21 @@
       "classification": "Library",
       "owner": "libraries/triggers/triggers.lua",
       "purpose": "Align the generic clone-state store with library semantics while preserving its public contract.",
-      "status": "Blocked",
+      "status": "Implemented",
       "dependencies": ["module.triggers"],
       "trackingIssue": 135,
-      "consumerCoverage": ["RGXTriggers global and getter consumers"],
-      "acceptanceCriteria": "Preserve module ID, global, getter, methods and state semantics across XML, catalog, tests and docs; audit consumers before moving."
+      "consumerCoverage": ["No in-tree consumers; public RGXTriggers global and RGX:GetTriggers() API preserved"],
+      "publicContract": "catalog:triggers",
+      "testCoverage": ["triggers-runtime-check", "api-catalog-check", "module-graph-check"],
+      "clientSupport": { "source": "rgx-api.catalog.json", "flavors": null },
+      "licenseStatus": "RGX original",
+      "acceptanceCriteria": "Preserve module ID, global, getter, methods and state semantics across XML, catalog, tests and docs; retain library ownership."
     },
     {
       "id": "library.conditions",
       "name": "Conditional trigger evaluation",
       "classification": "Library",
-      "owner": "libraries/triggers or libraries/conditions",
+      "owner": "libraries/conditions",
       "purpose": "Evaluate conditional rules over generic trigger state without duplicating domain events.",
       "status": "Discovered",
       "priorArt": ["WeakAuras", "Scorpio"],
@@ -419,11 +423,11 @@
   "ownershipReviews": [
     {
       "capabilityId": "module.triggers",
-      "currentOwner": "modules/triggers/triggers.lua (category game)",
+      "currentOwner": "libraries/triggers/triggers.lua (category library)",
       "recommendedOwner": "libraries/triggers/triggers.lua (category library)",
-      "decision": "Semantically a library; migrate only after consumer audit",
-      "rationale": "Generic clone registry/diff/progress with no event subscriptions or flavor gate; preserve global/getter/API semantics.",
-      "status": "Designed"
+      "decision": "Migrated to library ownership; public contract preserved",
+      "rationale": "Generic clone registry/diff/progress with no event subscriptions or flavor gate; global, getter and all methods are unchanged.",
+      "status": "Implemented"
     },
     {
       "capabilityId": "module.inventory",
@@ -562,7 +566,7 @@
     {
       "order": 3,
       "capabilityId": "library.triggers-reclassification",
-      "rationale": "Semantically justified but blocked on consumer audit and synchronized public-contract migration."
+      "rationale": "Delivered: XML, registration category, catalog, tests and docs moved together; global, getter and methods are unchanged."
     },
     {
       "order": 4,

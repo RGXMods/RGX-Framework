@@ -38,6 +38,8 @@ local function GetUI()
     return _G.RGXUI
 end
 
+local UI = _G.RGXUI
+
 local function GetDesign()
     return _G.RGXDesign
 end
@@ -869,6 +871,144 @@ local function LinkifyHeaderText(fontString, copyText, copyTitle, panel)
     return button
 end
 
+-- ── Shared addon header ──────────────────────────────────────────────────────
+-- One geometry owner for the standard options panel and consumers with their
+-- own navigation (BLU). Returns a 64px header with a 42px logo, three left text
+-- rows, right-aligned version/author/brand, and click-to-copy contact lines.
+function UI:CreateAddonHeader(parent, opts)
+    assert(parent, "RGX UI: CreateAddonHeader requires a parent frame")
+    opts = opts or {}
+    local D = GetDesign()
+    local addonName = opts.addonName
+    local header = CreateFrame("Frame", opts.name, parent, "BackdropTemplate")
+    header:SetHeight(HEADER_H)
+    header:SetPoint("TOPLEFT", 8, -8)
+    header:SetPoint("TOPRIGHT", -8, -8)
+    StyleChromeBox(header, D, "surface")
+
+    local accent = header:CreateTexture(nil, "ARTWORK")
+    accent:SetHeight(2)
+    accent:SetPoint("BOTTOMLEFT", 8, 0)
+    accent:SetPoint("BOTTOMRIGHT", -8, 0)
+    local ar, ag, ab
+    if opts.accentColor then
+        ar, ag, ab = unpack(opts.accentColor)
+    else
+        ar, ag, ab = GetHeaderLineColor(opts.panel or parent, D)
+    end
+    accent:SetColorTexture(ar, ag, ab)
+    header._accentLine = accent
+
+    if opts.icon then
+        local logo = header:CreateTexture(nil, "ARTWORK")
+        logo:SetSize(42, 42)
+        logo:SetPoint("LEFT", 11, 0)
+        logo:SetTexture(opts.icon)
+        header.logo = logo
+    end
+
+    local leftX, rightX = opts.icon and 62 or 14, -14
+    local title = header:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("LEFT", header, "TOPLEFT", leftX, -16)
+    title:SetJustifyV("MIDDLE")
+    local function TitleText()
+        if type(opts.title) == "function" then
+            local ok, value = pcall(opts.title)
+            if ok and value then return value end
+        end
+        return type(opts.title) == "string" and opts.title or addonName
+    end
+    title:SetText(TitleText() or "")
+    ApplyDefaultFont(title)
+    header._titleText = title
+    header._titleResolver = TitleText
+    header.title = title
+
+    if opts.subtitle then
+        local sub = header:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        sub:SetPoint("LEFT", header, "TOPLEFT", leftX, -30)
+        sub:SetJustifyV("MIDDLE")
+        sub:SetText(opts.subtitle)
+        sub:SetTextColor(D:Unpack("subtext"))
+        ApplyDefaultFont(sub)
+        header.subtitle = sub
+    end
+
+    local contact = opts.websiteUrl or (opts.website and opts.website:match("https?://[%w%p]+")) or (addonName and GetMeta(addonName, "X-Discord")) or "discord.gg/N7kdKAHVVF"
+    if type(contact) == "string" and not contact:match("^https?://") then contact = "https://" .. contact end
+    local email = opts.authorEmail or opts.contactEmail or (addonName and GetMeta(addonName, "X-Email")) or "donniedice@protonmail.com"
+    local brandUrl = opts.brandUrl or "https://rgxmods.com"
+    local author = opts.author
+    if author == nil and addonName then author = GetMeta(addonName, "Author") end
+    local website = opts.website
+    if website == nil then
+        local discord = addonName and GetMeta(addonName, "X-Discord") or "discord.gg/N7kdKAHVVF"
+        website = "|cff7289daDiscord:|r |cffffd700" .. discord .. "|r"
+    end
+    local brand = opts.brand
+    if brand == nil then brand = "|cff8b4b5cRGX|r |cffffd700Mods|r" end
+
+    local copyPanel = {
+        _brand = opts.brandObj or (opts.panel and opts.panel._brand) or (parent and parent._brand),
+        style = opts.style or (opts.panel and opts.panel.style) or (parent and parent.style),
+        GetName = opts.panel and opts.panel.GetName or parent.GetName,
+    }
+
+    if website then
+        local site = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        site:SetPoint("LEFT", header, "TOPLEFT", leftX, -44)
+        site:SetJustifyV("MIDDLE")
+        site:SetText(website)
+        site:SetTextColor(D:Unpack("text"))
+        ApplyDefaultFont(site)
+        header._websiteLink = LinkifyHeaderText(site, contact, "Discord", copyPanel)
+    end
+
+    local version = opts.version or (addonName and GetMeta(addonName, "Version")) or ""
+    if version ~= "" then
+        if not version:match("^v") then version = "v" .. version end
+        local ver = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        ver:SetPoint("RIGHT", header, "TOPRIGHT", rightX, -16)
+        ver:SetJustifyV("MIDDLE")
+        ver:SetJustifyH("RIGHT")
+        ver:SetText(version)
+        ver:SetTextColor(D:Unpack("primary"))
+        ApplyDefaultFont(ver)
+        header._versionText = ver
+        header.version = ver
+        if type(opts.onVersionClick) == "function" then
+            local button = CreateFrame("Button", nil, header)
+            button:SetAllPoints(ver)
+            button:SetScript("OnClick", function() opts.onVersionClick(version, header) end)
+            header.versionButton = button
+        end
+    end
+
+    if author then
+        local auth = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        auth:SetPoint("RIGHT", header, "TOPRIGHT", rightX, -30)
+        auth:SetJustifyV("MIDDLE")
+        auth:SetJustifyH("RIGHT")
+        auth:SetText("by " .. tostring(author))
+        auth:SetTextColor(D:Unpack("subtext"))
+        ApplyDefaultFont(auth)
+        header._authorLink = LinkifyHeaderText(auth, email, "Author email", copyPanel)
+    end
+
+    if brand then
+        local mark = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        mark:SetPoint("RIGHT", header, "TOPRIGHT", rightX, -44)
+        mark:SetJustifyV("MIDDLE")
+        mark:SetJustifyH("RIGHT")
+        mark:SetText(brand)
+        ApplyDefaultFont(mark)
+        header._brandLink = LinkifyHeaderText(mark, brandUrl, "RGX Mods", copyPanel)
+    end
+
+    header._copyPanel = copyPanel
+    return header
+end
+
 local _panelCounter = 0
 
 local function CreateOptionsPanel(UI, opts)
@@ -938,114 +1078,22 @@ local function CreateOptionsPanel(UI, opts)
     container:SetAllPoints()
     StyleChromeBox(container, D, "surface", nil, true)
 
-    -- ── Header ────────────────────────────────────────────────────────────────
-    local header = CreateFrame("Frame", nil, container, "BackdropTemplate")
-    header:SetHeight(HEADER_H)
-    header:SetPoint("TOPLEFT",  8, -8)
-    header:SetPoint("TOPRIGHT", -8, -8)
-    StyleChromeBox(header, D, "surface")
-
-    -- Accent line along header bottom
-    local accent = header:CreateTexture(nil, "ARTWORK")
-    accent:SetHeight(2)
-    accent:SetPoint("BOTTOMLEFT",  8, 0)
-    accent:SetPoint("BOTTOMRIGHT", -8, 0)
-    accent:SetColorTexture(GetHeaderLineColor(panel, D))
-    panel._accentLine = accent
-
-    -- Icon
-    if opts.icon then
-        local logo = header:CreateTexture(nil, "ARTWORK")
-        logo:SetSize(42, 42)
-        logo:SetPoint("LEFT", 11, 0)
-        logo:SetTexture(opts.icon)
-    end
-
-    local leftX  = opts.icon and 62 or 14
-    local rightX = -14
-
-    local titleStr = header:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    titleStr:SetPoint("LEFT", header, "TOPLEFT", leftX, -16)
-    titleStr:SetJustifyV("MIDDLE")
-    local function TitleText()
-        if type(opts.title) == "function" then
-            local ok, text = pcall(opts.title)
-            if ok and text then return text end
-        end
-        return type(opts.title) == "string" and opts.title or tAddonName
-    end
-    titleStr:SetText(TitleText())
-    panel._titleText = titleStr
-    ApplyDefaultFont(titleStr)
-
-    if opts.subtitle then
-        local sub = header:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        sub:SetPoint("LEFT", header, "TOPLEFT", leftX, -30)
-        sub:SetJustifyV("MIDDLE")
-        sub:SetText(opts.subtitle)
-        sub:SetTextColor(D:Unpack("subtext"))
-        ApplyDefaultFont(sub)
-    end
-
-    -- Every RGX header carries the same three lines: author, the RGX Mods community link and the RGX Mods mark.
-    -- Missing ones come from the TOC (Author, X-Discord) or the suite defaults; pass false to leave one out.
-    -- All three are copy links: the address behind each line is what the click copies.
-    local contactUrl = opts.websiteUrl or GetMeta(tAddonName, "X-Discord") or "discord.gg/N7kdKAHVVF"
-    if type(contactUrl) == "string" and not contactUrl:match("^https?://") then
-        contactUrl = "https://" .. contactUrl
-    end
-    local authorEmail = opts.authorEmail or GetMeta(tAddonName, "X-Email") or "donniedice@protonmail.com"
-    local brandUrl = opts.brandUrl or "https://rgxmods.com"
-    if opts.author == nil then opts.author = GetMeta(tAddonName, "Author") end
-    if opts.website == nil then
-        local discord = GetMeta(tAddonName, "X-Discord") or "discord.gg/N7kdKAHVVF"
-        opts.website = "|cff7289daDiscord:|r |cffffd700" .. discord .. "|r"
-    end
-    if opts.brand == nil then opts.brand = "|cff8b4b5cRGX|r |cffffd700Mods|r" end
-
-    if opts.website then
-        local site = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        site:SetPoint("LEFT", header, "TOPLEFT", leftX, -44)
-        site:SetJustifyV("MIDDLE")
-        site:SetText(opts.website)
-        site:SetTextColor(D:Unpack("text"))
-        ApplyDefaultFont(site)
-        panel._websiteLink = LinkifyHeaderText(site, contactUrl, "Discord", panel)
-    end
-
-    local verText = opts.version or GetMeta(tAddonName, "Version") or ""
-    if verText ~= "" then
-        if not verText:match("^v") then verText = "v" .. verText end
-        local ver = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        ver:SetPoint("RIGHT", header, "TOPRIGHT", rightX, -16)
-        ver:SetJustifyV("MIDDLE")
-        ver:SetText(verText)
-        ver:SetJustifyH("RIGHT")
-        ver:SetTextColor(D:Unpack("primary"))
-        ApplyDefaultFont(ver)
-        panel._versionText = ver
-    end
-
-    if opts.author then
-        local auth = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        auth:SetPoint("RIGHT", header, "TOPRIGHT", rightX, -30)
-        auth:SetJustifyV("MIDDLE")
-        auth:SetText("by " .. opts.author)
-        auth:SetTextColor(D:Unpack("subtext"))
-        auth:SetJustifyH("RIGHT")
-        ApplyDefaultFont(auth)
-        panel._authorLink = LinkifyHeaderText(auth, authorEmail, "Author email", panel)
-    end
-
-    if opts.brand then
-        local brand = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        brand:SetPoint("RIGHT", header, "TOPRIGHT", rightX, -44)
-        brand:SetJustifyV("MIDDLE")
-        brand:SetText(opts.brand)
-        brand:SetJustifyH("RIGHT")
-        ApplyDefaultFont(brand)
-        panel._brandLink = LinkifyHeaderText(brand, brandUrl, "RGX Mods", panel)
-    end
+    -- ── Header (shared geometry owner) ────────────────────────────────────────
+    local header = UI:CreateAddonHeader(container, {
+        panel = panel, addonName = tAddonName,
+        title = opts.title, subtitle = opts.subtitle, icon = opts.icon,
+        website = opts.website, websiteUrl = opts.websiteUrl,
+        author = opts.author, authorEmail = opts.authorEmail,
+        brand = opts.brand, brandUrl = opts.brandUrl,
+        version = opts.version, style = opts.style,
+    })
+    panel._accentLine = header._accentLine
+    panel._titleText = header._titleText
+    panel._titleResolver = header._titleResolver
+    panel._versionText = header._versionText
+    panel._websiteLink = header._websiteLink
+    panel._authorLink = header._authorLink
+    panel._brandLink = header._brandLink
 
     -- ── Close button ─────────────────────────────────────────────────────
     -- The panel uses the shared framework close-button factory so consumers
@@ -1671,7 +1719,7 @@ end
             RestyleChromeBox(header, D)
             for _, content in ipairs(self.contents) do RestyleChromeBox(content, D) end
             RebuildTabs()
-            if self._titleText then self._titleText:SetText(TitleText()) end
+            if self._titleText and self._titleResolver then self._titleText:SetText(self._titleResolver()) end
         end)
         if type(self.theme) == "table" then self:SetTheme(self.theme) end
         for _, content in ipairs(self.contents) do

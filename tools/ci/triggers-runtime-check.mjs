@@ -15,7 +15,7 @@ const lua = await Lua.create();
 try {
   Object.assign(lua.ctx, {
     __coreSource: source("core/core.lua"),
-    __triggersSource: source("modules/triggers/triggers.lua"),
+    __triggersSource: source("libraries/triggers/triggers.lua"),
     __testSource: source("tools/ci/triggers-runtime-test.lua"),
   });
 
@@ -46,7 +46,7 @@ try {
 
     -- core.lua owns RegisterModule, Debug/Error, and the module getters.
     loadSource(__coreSource, "core/core.lua")
-    loadSource(__triggersSource, "modules/triggers/triggers.lua")
+    loadSource(__triggersSource, "libraries/triggers/triggers.lua")
 
     __rgxTriggersCheckCount = 0
     loadSource(__testSource, "tools/ci/triggers-runtime-test.lua")

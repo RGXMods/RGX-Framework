@@ -826,6 +826,7 @@ Dragged offsets are written to both the consumer `storage[offsetKey]` and the fr
 | `UI:CreatePanelAlpha(parent, opts)` | 0-100 panel-transparency slider with optional `{ label, value }` snap presets |
 | `UI:CreateTextInput(parent, opts)` | Single-line text input bound to storage (`placeholder`, `Enter` commits, `Escape` cancels the edit, Reset to default) |
 | `UI:CreateStandardCard(parent, opts)` | The shared "General" settings card every RGX addon offers: minimap button, Addons menu, chat output, login message and chat prefix under the same storage keys; see [UI-CONTROLS](UI-CONTROLS.md#standard-options-card) |
+| `UI:CreateAddonHeader(parent, opts)` | The shared 64px addon header: 42px logo, title/subtitle/contact rows, right-aligned version/author/brand, click-to-copy contacts and an optional version callback. Used by the standard options panel and consumers with their own navigation; see [UI-CONTROLS](UI-CONTROLS.md#shared-addon-header) |
 | `UI:CreateSwitch(parent, opts)` | Canonical db-bound on/off switch; declarative `toggle` controls render this widget |
 | `UI:CreateToggle(parent, opts)` | Legacy imperative checkbox toggle (use `UI:CreateSwitch` for new on/off rows) |
 | `UI:CreateLabel(parent, opts)` | Text label (pass `width` to enable word wrap for long text; omit for single-line) |

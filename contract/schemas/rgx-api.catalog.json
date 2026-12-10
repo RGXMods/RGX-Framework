@@ -2770,8 +2770,8 @@
       "module": "triggers",
       "getter": "RGX:GetTriggers()",
       "global": "RGXTriggers",
-      "owner": "modules/triggers/triggers.lua",
-      "category": "game",
+      "owner": "libraries/triggers/triggers.lua",
+      "category": "library",
       "stability": "stable",
       "flavors": null,
       "methods": [
@@ -2831,6 +2831,13 @@
         {
           "name": "Confirm",
           "params": [
+            "opts"
+          ]
+        },
+        {
+          "name": "CreateAddonHeader",
+          "params": [
+            "parent",
             "opts"
           ]
         },

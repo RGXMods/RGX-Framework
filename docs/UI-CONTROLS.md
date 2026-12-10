@@ -832,6 +832,17 @@ table), `minimap` (the minimap button or a function returning it; `false` omits
 the two launcher rows), `labels` (override any string for localisation), `title`,
 `description = false` (omit the muted line under the title), `loginMessage = false` (omit that tick box, for an addon where the loaded message is always shown) and `onChange(key, value)`.
 
+## Shared addon header
+
+`UI:CreateAddonHeader(parent, opts)` is the one geometry owner for options
+headers, including consumers that build their own navigation. It returns a
+64px header with a 42px logo at y=-30, left title/subtitle/contact rows, and
+right version/author/brand rows. Pass `addonName`, `title`, `subtitle`,
+`icon`, `version`, `author`, `contactEmail`/`authorEmail`,
+`website`/`websiteUrl`, `brandObj`, and `onVersionClick`. Discord, email and
+RGX Mods lines are click-to-copy links through the shared themed dialog. The
+standard panel routes through this factory automatically.
+
 Declarative `RGXAddon` options put General at the top left. The round minimap
 checkbox does not affect the Addons-menu launcher. A single chat-output
 checkbox stays in General; when a welcome message exists, a separate Chat card

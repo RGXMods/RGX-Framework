@@ -164,6 +164,25 @@ try {
     check(copyBox() and copyBox().edit:GetText() == "https://rgxmods.com",
       "the brand click copies the RGX Mods URL")
 
+    -- The same header geometry is a public factory for agents with their own
+    -- navigation (BLU), including the version click and copyable contacts.
+    local versionClicked = false
+    local shared = UI:CreateAddonHeader(widget(), {
+      addonName = "T", title = "Shared Header", subtitle = "sub",
+      icon = "Interface\\Icons\\INV_Misc_QuestionMark", version = "1.2.3",
+      author = "Tester", onVersionClick = function(value) versionClicked = value == "v1.2.3" end,
+    })
+    check(shared:GetHeight() == 64 and shared.logo and shared.logo.w == 42,
+      "the shared header owns the 64px band and 42px logo")
+    check(shared.title:GetText() == "Shared Header" and shared._versionText:GetText() == "v1.2.3",
+      "the shared header renders title and normalized version")
+    check(shared.versionButton and type(shared.versionButton:GetScript("OnClick")) == "function",
+      "the shared header exposes the version callback")
+    shared.versionButton:GetScript("OnClick")()
+    check(versionClicked, "the version callback receives the displayed version")
+    check(shared._websiteLink and shared._authorLink and shared._brandLink,
+      "all three shared header contact lines are copy links")
+
     -- Material Round changes the skin, not the square theme's content geometry.
     -- The client's heavier Classic/Forever frame art retains its extra inset.
     local function contentPadding(style)

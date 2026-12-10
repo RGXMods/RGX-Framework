@@ -2,6 +2,22 @@
 
 ## Current Release
 
+### [v2.25.6](changelogs/2.25.6.md) - 2026-12-10
+
+- Added `UI:CreateAddonHeader(parent, opts)` as the shared 64px header geometry owner: 42px logo, title/subtitle/contact rows, right-aligned version/author/brand, click-to-copy Discord/email/RGX links, and an optional version callback.
+- The standard options panel and BLU's custom navigation both build through it. API catalog and controls documentation include the new factory.
+
+### [v2.25.5](changelogs/2.25.5.md) - 2026-12-10
+
+- RGXTriggers now registers from `libraries/triggers/triggers.lua` with library ownership. The public global, getter, methods and state semantics are unchanged; XML, catalog, capability registry, tests and docs moved together.
+
+### [v2.25.4](changelogs/2.25.4.md) - 2026-12-10
+
+- Declarative options put General at the top left with minimap and chat controls; a separate Chat card appears only when a welcome message adds the login checkbox.
+- Theme keeps direct Primary and Secondary colour pickers and drops the redundant Main color preset control. Material Round content spacing now matches the square theme.
+- Action buttons keep their building addon's brand colours for hover and selected states, fixing cross-addon repainting in SQP's preview controls.
+- Single-tab rows, wrapped switch labels, fitting declarative text inputs and the themed header copy dialog are included. Interfaces are unchanged from v2.25.3.
+
 ### [v2.25.3](changelogs/2.25.3.md) - 2026-12-09
 
 - Declarative option-page cards accept an optional `description` string, rendered as a small muted wrapped label at the top of the card before its controls. The `cardNode` schema, DECLARATIVE-API docs and the declarative layout runtime fixture cover the new key.

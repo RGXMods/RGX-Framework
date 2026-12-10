@@ -89,12 +89,12 @@ const GLOBAL_ALLOWLIST = new Set([
   // library modules
   "RGXFonts", "RGXColors", "RGXColorPicker", "RGXTextures", "RGXDropdowns",
   "RGXUI", "RGXDesign", "RGXDisplay", "RGXMinimap", "RGXTooltip", "RGXLocale",
-  "RGXDataBroker", "RGXSharedMedia", "RGXSound", "RGXTimers",
+  "RGXDataBroker", "RGXSharedMedia", "RGXSound", "RGXTimers", "RGXTriggers",
   // game adapters
   "RGXAuras", "RGXCombat", "RGXPetBattles", "RGXReputation",
   "RGXAchievement", "RGXLevelUp", "RGXQuest", "RGXHonor", "RGXDelves",
   "RGXHousing", "RGXTradingPost", "RGXPrey", "RGXCollectibles", "RGXLoot",
-  "RGXWorldMap", "RGXTriggers",
+  "RGXWorldMap",
 ]);
 
 const writtenGlobals = new Set();
