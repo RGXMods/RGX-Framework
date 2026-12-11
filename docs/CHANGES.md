@@ -2,6 +2,10 @@
 
 ## Current Release
 
+### [v2.25.9](changelogs/2.25.9.md) - 2026-12-11
+
+- Options open on the next frame instead of waiting for the next coarse timer tick (#49/#61).
+
 ### [v2.25.8](changelogs/2.25.8.md) - 2026-12-11
 
 - Square card and tab chrome now use the pixel-snapped backdrop path, fixing dropped card borders at fractional UI scale (#74).
