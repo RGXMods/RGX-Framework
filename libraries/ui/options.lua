@@ -146,7 +146,13 @@ local function StyleChromeBoxInner(frame, D, colorKey, borderKey, fillOnly)
         frame._rgxShapedChrome = true
         return
     end
-    frame:SetBackdrop(SQUARE_BOX)
+    -- Route square chrome through the same pixel-snapped backdrop path as shaped panels and buttons, so a
+    -- card at a fractional position cannot lose an edge between physical pixels (#74).
+    if type(D.SetPixelBackdrop) == "function" then
+        D:SetPixelBackdrop(frame, SQUARE_BOX)
+    else
+        frame:SetBackdrop(SQUARE_BOX)
+    end
     local r, g, b = D:Unpack(colorKey)
     frame:SetBackdropColor(r, g, b, 0.95)
     frame:SetBackdropBorderColor(D:Unpack(borderKey or "border"))
