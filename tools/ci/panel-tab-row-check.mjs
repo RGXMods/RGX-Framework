@@ -46,6 +46,9 @@ try {
       if k == "GetParent" then return function(self) return rawget(self, "parent") end end
       if k == "GetText" then return function(self) return rawget(self, "text") or "" end end
       if k == "SetText" then return function(self, v) rawset(self, "text", v) end end
+      if k == "SetTexture" then return function(self, v) rawset(self, "texture", v) end end
+      if k == "SetTexCoord" then return function(self, ...) rawset(self, "texCoords", {...}) end end
+      if k == "SetDesaturated" then return function(self, v) rawset(self, "desaturated", v) end end
       if k == "GetChildren" or k == "GetRegions" then return function() end end
       if k == "GetNumPoints" then return function() return 0 end end
       if k == "GetLeft" or k == "GetTop" or k == "GetRight" or k == "GetBottom" then return function() return 0 end end
@@ -182,6 +185,30 @@ try {
     check(versionClicked, "the version callback receives the displayed version")
     check(shared._websiteLink and shared._authorLink and shared._brandLink,
       "all three shared header contact lines are copy links")
+
+    local actionClicked, versionClicked = false, false
+    local actionPanel = build({
+      width = 360, version = "1.2.3", openInSettings = true,
+      tabs = { { text = "General" } },
+      onVersionClick = function() versionClicked = true end,
+      headerAction = {
+        icon = "debug.tga", desaturate = false, texCoords = { 0.1, 0.9, 0, 1 },
+        onClick = function() actionClicked = true end,
+      },
+    })
+    local action = actionPanel.headerActionButton
+    check(action.gear.texture == "debug.tga" and action.gear.texCoords[2] == 0.9,
+      "the header uses the configured texture and crop")
+    action:GetScript("OnLeave")(action)
+    check(action.gear.desaturated == false, "the selected icon can retain its original colors")
+    action:GetScript("OnClick")(action)
+    local actionHeader = action:GetParent()
+    actionHeader.versionButton:GetScript("OnClick")()
+    check(actionClicked and versionClicked, "the header and version actions remain independent")
+    local right = actionPanel._versionText.points[1]
+    local left = actionPanel._versionText.points[2]
+    check(right[4] == -34 and left[4] == 4,
+      "the version reserves the trailing action and stays right of the title")
 
     -- Material Round changes the skin, not the square theme's content geometry.
     -- The client's heavier Classic/Forever frame art retains its extra inset.

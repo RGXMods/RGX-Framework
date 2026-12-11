@@ -563,13 +563,17 @@ next to the anchor control:
 | `opts.dialog` | frame | No | — | Dialog shown by the default click action |
 | `opts.onClick` | function | No | show `opts.dialog` | Custom click handler |
 | `opts.tooltip` | string | No | — | Hover tooltip text |
+| `opts.icon` | string or number | No | Framework gear | Custom texture path or file ID |
+| `opts.texCoords` | table | No | Full custom texture | Optional four texture coordinates |
+| `opts.desaturate` | boolean | No | true | Desaturate the texture when the cursor leaves |
 | `opts.width` / `opts.height` | number | No | 18 | Gear size |
 | `opts.hidden` | boolean | No | false | Start hidden |
 
 The button is published as `anchor.configButton`.
 
 `UI:CreateConfigDialog(parent, opts)` — movable, design-skinned dialog frame
-with the framework close button and an optional Reset action; consumers
+with the framework close button and an optional Reset action. The ancestor
+options panel or branded parent supplies the resolved theme and style. Consumers
 populate the returned frame and show it from a config button:
 
 | Parameter | Type | Required | Default | Description |
@@ -589,12 +593,13 @@ UI:CreateConfigButton(myToggle, { dialog = dialog, tooltip = "Advanced settings"
 
 ### `UI:Confirm(opts)` → `dialog`
 
-The themed StaticPopup replacement: one shared confirm dialog with a
-message plus Confirm/Cancel, ESC-closable, reconfigured on every call so no
-consumer needs a `StaticPopupDialogs` table:
+The themed StaticPopup replacement shows one ESC-closable confirmation at a
+time. Pass the opening options panel or one of its controls as `parent` to
+use its resolved theme and style, including the active suite-wide override:
 
 ```lua
 UI:Confirm({
+    parent = myPanel,
     title = "Reset All Settings", confirm = "Yes", cancel = "No",
     message = "Are you sure you want to reset all settings to defaults?",
     onConfirm = function() MyAddon:ResetSettings() end,
@@ -603,6 +608,7 @@ UI:Confirm({
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
+| `opts.parent` | frame | No | — | Theme owner; the confirmation remains centered on screen |
 | `opts.title` | string | No | "Confirm" | Header title |
 | `opts.message` | string | No | "" | Wrapped message text |
 | `opts.confirm` / `opts.cancel` | string | No | "Confirm" / "Cancel" | Button labels |
@@ -843,6 +849,13 @@ right version/author/brand rows. Pass `addonName`, `title`, `subtitle`,
 `website`/`websiteUrl`, `brandObj`, and `onVersionClick`. Discord, email and
 RGX Mods lines are click-to-copy links through the shared themed dialog. The
 standard panel routes through this factory automatically.
+
+Both the header and the standard options panel accept a single `headerAction`
+table with `onClick`, `tooltip`, `icon`, `texCoords` and `desaturate`. If
+`onClick` is supplied, the 14px slot sits beside the version and all three
+right-hand rows reserve its width. `onVersionClick` remains independently
+clickable. The button is exposed as `header.actionButton` or
+`panel.headerActionButton` for callers that need to update its state.
 
 Declarative `RGXAddon` options put General at the top left. The round minimap
 checkbox does not affect the Addons-menu launcher. A single chat-output

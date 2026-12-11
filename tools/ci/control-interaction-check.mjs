@@ -577,6 +577,31 @@ try {
       d.confirmButton:Click()
       assert(RGXFramework.errors == before + 1 and not d:IsShown(), 'failing confirm was not isolated')
     `],
+    ["deferred popups use the opening owner's palette and style, including suite overrides", `
+      local saved = RGXFrameworkDB
+      RGXFrameworkDB = { themeOverride = false }
+      local red = D:RegisterBrand('Confirm Red Fixture', { primary = { 1, 0, 0 }, accent = { 0.7, 0, 0 } }, 'materialround')
+      local blue = D:RegisterBrand('Confirm Blue Fixture', { primary = { 0, 0, 1 }, accent = { 0, 0, 0.7 } }, 'framework')
+      local redPanel, bluePanel = { _brand = red }, { _brand = blue }
+      local anchor = { GetParent = function() return redPanel end }
+      local global = D:GetColor('primary')
+      local first = UI:Confirm({ parent = anchor })
+      assert(first.titleText.textColor[1] == 1 and first.titleText.textColor[3] == 0)
+      local second = UI:Confirm({ parent = bluePanel })
+      assert(first ~= second and not first:IsShown(), 'the preceding popup stayed visible')
+      assert(second.titleText.textColor[1] == 0 and second.titleText.textColor[3] == 1)
+      assert(UI:Confirm({ parent = redPanel }) == first, 'unchanged appearance did not reuse its dialog')
+      local config = UI:CreateConfigDialog(bluePanel, { title = 'Configuration' })
+      assert(config.titleText.textColor[3] == 1)
+      RGXFrameworkDB = { themeOverride = true, style = 'classic' }
+      local override = UI:Confirm({ parent = redPanel })
+      assert(override ~= first and not first:IsShown(), 'style changed but cached popup stayed active')
+      assert(UI:Confirm({ parent = bluePanel }) == override, 'the suite override did not unify popup appearance')
+      local effective = D:GetColor('primary')
+      assert(effective[1] == global[1] and effective[2] == global[2] and effective[3] == global[3],
+        'popup appearance leaked into the global theme')
+      RGXFrameworkDB = saved
+    `],
     ["a slider fires onChange only when its value changes, never at build or on refresh", `
       local calls = 0
       local storage = { amount = 4 }
