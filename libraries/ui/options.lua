@@ -1543,11 +1543,13 @@ end
     end
 
 local function DeferOptionsOpen(fn)
-  -- Prefer RGX timer API for framework budget/diagnostics
-  if RGX and type(RGX.After) == "function" then
-    RGX:After(0, fn, "Options:DeferOptionsOpen")
-  elseif C_Timer and type(C_Timer.After) == "function" then
+  -- Zero delay means "next frame", not "next timer tick". The framework timer
+  -- queue updates on a coarse cadence, so After(0) could wait up to a full
+  -- tick before the panel even started opening (#49/#61).
+  if C_Timer and type(C_Timer.After) == "function" then
     C_Timer.After(0, fn)
+  elseif RGX and type(RGX.After) == "function" then
+    RGX:After(0, fn, "Options:DeferOptionsOpen")
   else
     fn()
   end
