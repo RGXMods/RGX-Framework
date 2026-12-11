@@ -379,6 +379,35 @@ scenario("no phantom API or external-library seam exists", function()
   assert(WM._hbd == nil, "the module must not keep an external-library handle")
 end)
 
+scenario("Forever biome lookup prefers a recognized wing or instance over a parent zone", function()
+  local index = WM:BuildForeverBiomeIndex(function(areaID)
+    if areaID == 1584 then return "Blackrocktiefen" end
+    if areaID == 25 then return "Der Schwarzfels" end
+  end)
+  local list, source, name, areaID = WM:FindForeverBiomes({
+    { kind = "subzone", name = "Unmapped Frozen Wing" },
+    { kind = "instance", name = "Blackrocktiefen" },
+    { kind = "parent map", name = "Der Schwarzfels" },
+  }, index)
+  assert(source == "instance" and name == "Blackrocktiefen" and areaID == 1584)
+  assert(table.concat(list, ",") == "underground,volcanic,city")
+  list[1] = "forest"
+  assert(WM:LookupForeverBiomes("Blackrocktiefen", index)[1] == "underground")
+  assert(WM:LookupForeverBiomes("Unmapped Frozen Wing", index) == nil)
+  assert(WM:NormalizeForeverPlace("  The Temple of Atal’Hakkar ") == "templeofatalhakkar")
+end)
+
+scenario("Forever biome lookup preserves the shipped primary order and aliases", function()
+  local index = WM:BuildForeverBiomeIndex(function(areaID)
+    if areaID == 25 then return "Blackrock Mountain" end
+    if areaID == 1584 then error("individual area unavailable") end
+  end)
+  local list, name, areaID = WM:LookupForeverBiomes("Blackrock Mountain", index)
+  assert(name == "Blackrock Mountain" and areaID == 25)
+  assert(table.concat(list, ",") == "mountain,city,volcanic")
+  assert(table.concat(WM:LookupForeverBiomes("Sunken Temple"), ",") == "marsh,haunted,city")
+end)
+
 local function render()
   return string.format(
     "RGXWorldMap harness: %d passed, %d failed\nRESULT %s",

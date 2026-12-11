@@ -116,6 +116,27 @@ local adapter = worldMap:GetCoordsAdapter()
 | `GetWorldVector` | `(instance, x1, y1, x2, y2)` | `angle, distance` (`instance` unused) |
 | `GetWorldDistance` | `(instance, x1, y1, x2, y2)` | distance (`instance` unused) |
 
+## Forever biome lookup
+
+`worldMap:BuildForeverBiomeIndex(getAreaName)` translates the shipped AreaTable
+IDs into names in the player's language. Pass a safe `areaID -> name` callback,
+and keep the returned index for the session. The AreaTable data was generated
+from `AreaGroupMember` and `AreaTable` for Forever build `1.60.1.71309`;
+the name API is declared in Forever `1.60.1.71346`,
+[MapDocumentation.lua:34–42 at `733304d`](https://github.com/Gethe/wow-ui-source/blob/733304ddcbc8d5253be566457fd2e95f59985d76/Interface/AddOns/Blizzard_APIDocumentationGenerated/MapDocumentation.lua#L34-L42).
+Run `tools/reference/generate_forever_biome_areas.py` with the pinned DB2 exports
+to regenerate the table.
+
+`worldMap:FindForeverBiomes(candidates, index)` takes `{ kind, name }` entries
+ordered from the most specific location to its parents. It returns a fresh list
+of biome keys, the winning `kind`, the matched place name, and the AreaTable ID
+when one was matched. `worldMap:LookupForeverBiomes(name, index)` looks up one
+candidate, and `worldMap:NormalizeForeverPlace(name)` produces a spelling key
+for comparisons and saved bindings. An unmapped place returns `nil`.
+
+Only Forever locations use this dataset. UI map IDs, instance IDs, custom
+bindings, and the presentation of biome icons are owned by the caller.
+
 ## Implementation notes
 
 - Every `C_Map` signature is verified against the client API dumps and

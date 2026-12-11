@@ -3144,6 +3144,12 @@
           ]
         },
         {
+          "name": "BuildForeverBiomeIndex",
+          "params": [
+            "getAreaName"
+          ]
+        },
+        {
           "name": "CanSetWaypoint",
           "params": [
             "mapID"
@@ -3152,6 +3158,13 @@
         {
           "name": "ClearWaypoint",
           "params": []
+        },
+        {
+          "name": "FindForeverBiomes",
+          "params": [
+            "candidates",
+            "index"
+          ]
         },
         {
           "name": "GetCoordsAdapter",
@@ -3209,9 +3222,22 @@
           ]
         },
         {
+          "name": "LookupForeverBiomes",
+          "params": [
+            "name",
+            "index"
+          ]
+        },
+        {
           "name": "Nearest",
           "params": [
             "places"
+          ]
+        },
+        {
+          "name": "NormalizeForeverPlace",
+          "params": [
+            "name"
           ]
         },
         {

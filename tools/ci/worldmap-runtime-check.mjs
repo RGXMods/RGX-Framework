@@ -14,12 +14,16 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
 const files = {
   worldmap: join(ROOT, "modules", "worldmap", "worldmap.lua"),
+  biomeAreas: join(ROOT, "modules", "worldmap", "forever-biome-areas.lua"),
+  biomes: join(ROOT, "modules", "worldmap", "forever-biomes.lua"),
   test: join(HERE, "worldmap-runtime-test.lua"),
 };
 
 const lua = await Lua.create();
 try {
   lua.ctx.worldmapSource = readFileSync(files.worldmap, "utf8");
+  lua.ctx.biomeAreasSource = readFileSync(files.biomeAreas, "utf8");
+  lua.ctx.biomesSource = readFileSync(files.biomes, "utf8");
   lua.ctx.testSource = readFileSync(files.test, "utf8");
 
   lua.doStringSync(`
@@ -30,6 +34,7 @@ try {
       isForever = false,
       After = function(_, fn) fn() end,
       RegisterModule = function(_, name, module, meta) RGX.modules[name] = module end,
+      GetModule = function(self, name) return self.modules[name] end,
       RegisterEvent = function(_, event, handler) events[event] = handler end,
       Debug = function(_) end,
       SendMessage = function(_, ...) end,
@@ -96,6 +101,8 @@ try {
       return chunk
     end
     loadSource(worldmapSource, "modules/worldmap/worldmap.lua")("RGX-Framework", RGX)
+    loadSource(biomeAreasSource, "modules/worldmap/forever-biome-areas.lua")("RGX-Framework", RGX)
+    loadSource(biomesSource, "modules/worldmap/forever-biomes.lua")("RGX-Framework", RGX)
     loadSource(testSource, "tools/ci/worldmap-runtime-test.lua")("RGX-Framework", RGX)
   `);
 

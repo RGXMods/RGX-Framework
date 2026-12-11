@@ -65,6 +65,8 @@
   <Script file="modules/inventory/inventory.lua" />
   <Script file="modules/profession/profession.lua" />
   <Script file="modules/worldmap/worldmap.lua" />
+  <Script file="modules/worldmap/forever-biome-areas.lua" />
+  <Script file="modules/worldmap/forever-biomes.lua" />
 
   <!-- Commands -->
 <Script file="core/commands.lua" />
