@@ -1,7 +1,7 @@
 # Distribution
 
 
-The `v2.25.6` release exposes the shared 64px addon header used by the standard
+The `v2.25.7` release exposes the shared 64px addon header used by the standard
 options panel and BLU's custom navigation, including copyable contacts and the
 version callback. Supported interfaces and the runtime file count are unchanged
 from `v2.25.5`.
@@ -12,21 +12,21 @@ World of Warcraft addon archive.
 
 ## Current Release
 
-[`v2.25.6`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.25.6)
+[`v2.25.7`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.25.7)
 publishes exactly two GitHub assets:
 
 | Asset | Purpose |
 |---|---|
-| `RGX-Framework-v2.25.6.zip` | The only product archive; install this addon |
+| `RGX-Framework-v2.25.7.zip` | The only product archive; install this addon |
 | `release.json` | In-house packager metadata for automation |
 
-The `v2.25.6` ZIP is expected to contain one `RGX-Framework/` root and exactly 112
+The `v2.25.7` ZIP is expected to contain one `RGX-Framework/` root and exactly 112
 runtime files. Verify the asset and digest after publishing with
 GitHub CLI:
 
 ```bash
-gh release view v2.25.6 --repo RGXMods/RGX-Framework --json assets \
-  --jq '.assets[] | select(.name == "RGX-Framework-v2.25.6.zip") | .digest'
+gh release view v2.25.7 --repo RGXMods/RGX-Framework --json assets \
+  --jq '.assets[] | select(.name == "RGX-Framework-v2.25.7.zip") | .digest'
 ```
 
 CurseForge is the currently configured addon service. Wago is configured with

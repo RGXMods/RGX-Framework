@@ -2,6 +2,10 @@
 
 ## Current Release
 
+### [v2.25.7](changelogs/2.25.7.md) - 2026-12-11
+
+- Card titles in the default style now use the addon secondary brand colour, so both brand colours are visible.
+
 ### [v2.25.6](changelogs/2.25.6.md) - 2026-12-10
 
 - Added `UI:CreateAddonHeader(parent, opts)` as the shared 64px header geometry owner: 42px logo, title/subtitle/contact rows, right-aligned version/author/brand, click-to-copy Discord/email/RGX links, and an optional version callback.
