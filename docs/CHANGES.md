@@ -2,6 +2,10 @@
 
 ## Current Release
 
+### [v2.25.8](changelogs/2.25.8.md) - 2026-12-11
+
+- Square card and tab chrome now use the pixel-snapped backdrop path, fixing dropped card borders at fractional UI scale (#74).
+
 ### [v2.25.7](changelogs/2.25.7.md) - 2026-12-11
 
 - Card titles in the default style now use the addon secondary brand colour, so both brand colours are visible.
