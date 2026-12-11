@@ -112,6 +112,13 @@ try {
     local _, c = build({})
     check(c.content == "framework", "default: content is built in the current style (" .. tostring(c.content) .. ")")
 
+    local iconPanel = build({ title = "Example", sidebarTitle = "Short label", icon = "TestIcon" })
+    check(iconPanel.settingsCategoryName == "|TTestIcon:16:16:0:-6|t Short label",
+      "Settings category icon uses the category label's baseline offset")
+    local textPanel = build({ title = "Example", icon = "TestIcon", sidebarIcon = false })
+    check(textPanel.settingsCategoryName == "Example",
+      "the Settings category can omit its inline icon independently of the header")
+
     -- Every listed style builds a full options panel with the standard controls, so every framework addon works in all of them.
     for _, id in ipairs(D.STYLE_ORDER) do
       local made = {}

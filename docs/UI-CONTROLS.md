@@ -631,6 +631,7 @@ Create a full options panel with tab system, scroll container, and header.
 | `opts.author` | string | No | TOC Author | Author line shown in header; click to copy `opts.authorEmail`, TOC X-Email or the suite default |
 | `opts.website` | string | No | TOC X-Discord | Discord line shown in header; click to copy `opts.websiteUrl`, TOC X-Discord or the suite default |
 | `opts.icon` | string | No | — | Header texture path |
+| `opts.sidebarIcon` | boolean | No | true | Show the panel icon (or the addon's TOC icon) beside its name in the Settings AddOns list. Set `false` to show only the name in the list while keeping the header icon. |
 | `opts.authorEmail` / `opts.websiteUrl` / `opts.brandUrl` | string | No | suite defaults | Copy targets for the author, Discord and RGX Mods header links |
 | `opts.closeButton` | boolean | No | true | Standard window close button (hidden while embedded in Settings) |
 | `opts.style` | string | No | current style | Interface style to build the panel and its tab content in, e.g. `"materialround"`; the global choice is untouched. A panel built inside `Design:WithStyle` keeps that style for its lazily built tabs too |

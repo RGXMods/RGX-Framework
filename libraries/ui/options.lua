@@ -1056,13 +1056,16 @@ local function CreateOptionsPanel(UI, opts)
     panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     panel:SetFrameStrata("DIALOG")
     panel:EnableMouse(true)
-    local _sidebarIcon  = opts.icon or GetMeta(tAddonName, "IconTexture")
-    local _sidebarTitle = opts.sidebarTitle or (type(opts.title) == "string" and opts.title) or tAddonName
-    local _sidebarName  = _sidebarIcon
-        and format("|T%s:16:16:0:0|t %s", _sidebarIcon, _sidebarTitle)
-        or  _sidebarTitle
-    panel.name = _sidebarName
-    panel.settingsCategoryName = _sidebarName
+    local sidebarName = opts.sidebarTitle or (type(opts.title) == "string" and opts.title) or tAddonName
+    if opts.sidebarIcon ~= false then
+        local sidebarIcon = opts.icon or GetMeta(tAddonName, "IconTexture")
+        if sidebarIcon then
+            -- Settings draws the texture inline in its category label.
+            sidebarName = format("|T%s:16:16:0:-6|t %s", sidebarIcon, sidebarName)
+        end
+    end
+    panel.name = sidebarName
+    panel.settingsCategoryName = sidebarName
     panel.tabs     = {}
     panel.contents = {}
     panel.theme    = opts.theme or opts.colors
