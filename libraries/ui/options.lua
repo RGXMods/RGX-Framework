@@ -929,13 +929,22 @@ function UI:CreateAddonHeader(parent, opts)
         rightX = actionX - 20
     end
 
+    -- Left-hand text is anchored to the right column only after that column
+    -- has been built: reserving the header centre clipped long subtitles with
+    -- an ellipsis even when the right column was one short version string.
+    local pendingLeftTexts = {}
     local function PlaceHeaderText(text, side, y)
         if side == "LEFT" then
             text:SetPoint("LEFT", header, "TOPLEFT", leftX, y)
-            if hasAction then text:SetPoint("RIGHT", header, "TOP", -4, y) end
+            if hasAction then
+                pendingLeftTexts[#pendingLeftTexts + 1] = { text = text, y = y }
+            end
         else
+            -- Right column: anchor the right edge only. Single-line text is
+            -- drawn from the string's left edge, so pairing it with a left
+            -- anchor at the header centre made "by ..." and "RGX Mods" end
+            -- short of the version instead of flush right.
             text:SetPoint("RIGHT", header, "TOPRIGHT", rightX, y)
-            if hasAction then text:SetPoint("LEFT", header, "TOP", 4, y) end
         end
         if hasAction then
             text:SetJustifyH(side)
@@ -1038,6 +1047,25 @@ function UI:CreateAddonHeader(parent, opts)
         mark:SetText(brand)
         ApplyDefaultFont(mark)
         header._brandLink = LinkifyHeaderText(mark, brandUrl, "RGX Mods", copyPanel)
+    end
+
+    if hasAction then
+        -- Reserve exactly what the right column occupies (plus a small gap).
+        -- The previous hard-coded centre anchor shortened the title/subtitle
+        -- with "..." on every panel that used a header action.
+        local reserve = 0
+        for _, rightText in ipairs({ header.version, header._authorLink, header._brandLink }) do
+            if type(rightText) == "table" and type(rightText.GetStringWidth) == "function" then
+                local ok, width = pcall(rightText.GetStringWidth, rightText)
+                if ok and type(width) == "number" then
+                    reserve = math.max(reserve, width)
+                end
+            end
+        end
+        local bound = rightX - math.max(24, reserve + 10)
+        for _, entry in ipairs(pendingLeftTexts) do
+            entry.text:SetPoint("RIGHT", header, "TOPRIGHT", bound, entry.y)
+        end
     end
 
     header._copyPanel = copyPanel

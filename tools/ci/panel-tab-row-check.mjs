@@ -206,9 +206,14 @@ try {
     actionHeader.versionButton:GetScript("OnClick")()
     check(actionClicked and versionClicked, "the header and version actions remain independent")
     local right = actionPanel._versionText.points[1]
-    local left = actionPanel._versionText.points[2]
-    check(right[4] == -34 and left[4] == 4,
-      "the version reserves the trailing action and stays right of the title")
+    check(right[4] == -34 and #actionPanel._versionText.points == 1,
+      "the version anchors by its right edge and reserves the trailing action")
+
+    -- A header action must reserve the right column, not the header centre:
+    -- the old centre anchor clipped long subtitles with an ellipsis.
+    local titleRight = actionPanel._titleText.points[2]
+    check(titleRight and titleRight[1] == "RIGHT" and titleRight[4] <= -60,
+      "a header action reserves the right column instead of clipping at the centre")
 
     -- Material Round changes the skin, not the square theme's content geometry.
     -- The client's heavier Classic/Forever frame art retains its extra inset.
