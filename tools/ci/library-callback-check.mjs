@@ -11,6 +11,7 @@ const lua = await Lua.create();
 try {
   lua.ctx.brokerSource = readFileSync(join(root, "libraries/databroker/databroker.lua"), "utf8");
   lua.ctx.tooltipSource = readFileSync(join(root, "libraries/tooltip/tooltip.lua"), "utf8");
+  lua.ctx.localeSource = readFileSync(join(root, "libraries/locale/locale.lua"), "utf8");
   lua.doStringSync(`
     function fresh()
       diagnostics, hooks, hookCount = {}, {}, 0
@@ -43,6 +44,19 @@ try {
     end
   `);
   const scenarios = [
+    ["inactive locale registration consistently returns nil without losing English fallback", `
+      GetLocale = function() return "deDE" end
+      assert(loadstring(localeSource))("RGX-Framework", framework)
+      local base = RGXLocale:NewLocale("Example", "enUS", true)
+      base.FALLBACK = "English"
+      local active = RGXLocale:NewLocale("Example", "deDE")
+      active.HELLO = "Hallo"
+      assert(RGXLocale:NewLocale("Example", "frFR") == nil)
+      assert(RGXLocale:NewLocale("Example", "frFR") == nil)
+      assert(RGXLocale:NewLocale("Example", "deDE") == active)
+      assert(RGXLocale:GetLocaleTable("Example").HELLO == "Hallo")
+      assert(active.FALLBACK == "English")
+    `],
     ["DataBroker keeps proxy identity, arguments and independent registry snapshots", `
       local registered, changed
       DB:OnNewDataObject(function(name, object) registered = { name, object } end)
