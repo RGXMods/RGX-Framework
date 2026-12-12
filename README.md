@@ -1,6 +1,6 @@
 # RGX-Framework
 
-The `v2.25.9` release exposes the shared 64px addon header and routes both standard options and BLU custom navigation through it, with copyable contacts and a version callback. The Retail interface remains `120107` (client 12.1.7.71319). See the [release notes](docs/changelogs/2.25.6.md).
+The `v2.25.10` release aligns Settings AddOns sidebar icons, adds configurable header actions, and makes shared dialogs inherit the opening addon's theme. See the [release notes](docs/changelogs/2.25.10.md).
 
 **One dependency. Everything your addon suite needs.**
 
@@ -13,7 +13,7 @@ system. It is not a player-facing addon; it loads silently and exposes an API.
 ---
 
 ## Quick Start
-**Latest published release:** [`v2.25.9`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.25.9)
+**Latest published release:** [`v2.25.10`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.25.10)
 
 **1. Declare the dependency:**
 

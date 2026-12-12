@@ -2,6 +2,15 @@
 
 ## Current Release
 
+### [v2.25.10](changelogs/2.25.10.md) - 2026-12-11
+
+- Align Settings AddOns sidebar icons with their labels; allow consumers to hide only the sidebar icon.
+- Add a shared options header action slot and carry the opening addon's theme into shared dialogs.
+- Share WoW Forever biome lookup and AreaTable data through the World Map module.
+- Return `nil` consistently when an addon registers an inactive locale.
+- Add `RGXEnvironment` (`RGX:GetEnvironment()`) for Night/Day and water detection.
+- Header text no longer clips with an ellipsis and the version/author/brand column is flush right.
+
 ### [v2.25.9](changelogs/2.25.9.md) - 2026-12-11
 
 - Options open on the next frame instead of waiting for the next coarse timer tick (#49/#61).

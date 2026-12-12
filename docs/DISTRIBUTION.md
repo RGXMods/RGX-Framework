@@ -1,10 +1,9 @@
 # Distribution
 
 
-The `v2.25.9` release exposes the shared 64px addon header used by the standard
-options panel and BLU's custom navigation, including copyable contacts and the
-version callback. Supported interfaces and the runtime file count are unchanged
-from `v2.25.5`.
+The `v2.25.10` release aligns Settings AddOns sidebar icons with their labels
+and includes the shared WoW Forever biome lookup. Supported interfaces are
+unchanged from `v2.25.9`.
 
 RGX-Framework publishes one product: the WoW addon framework. Node tooling,
 schemas, documentation, references, and future Studio code never belong in the
@@ -12,21 +11,21 @@ World of Warcraft addon archive.
 
 ## Current Release
 
-[`v2.25.9`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.25.9)
+[`v2.25.10`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.25.10)
 publishes exactly two GitHub assets:
 
 | Asset | Purpose |
 |---|---|
-| `RGX-Framework-v2.25.9.zip` | The only product archive; install this addon |
+| `RGX-Framework-v2.25.10.zip` | The only product archive; install this addon |
 | `release.json` | In-house packager metadata for automation |
 
-The `v2.25.9` ZIP is expected to contain one `RGX-Framework/` root and exactly 112
+The `v2.25.10` ZIP is expected to contain one `RGX-Framework/` root and exactly 115
 runtime files. Verify the asset and digest after publishing with
 GitHub CLI:
 
 ```bash
-gh release view v2.25.9 --repo RGXMods/RGX-Framework --json assets \
-  --jq '.assets[] | select(.name == "RGX-Framework-v2.25.9.zip") | .digest'
+gh release view v2.25.10 --repo RGXMods/RGX-Framework --json assets \
+  --jq '.assets[] | select(.name == "RGX-Framework-v2.25.10.zip") | .digest'
 ```
 
 CurseForge is the currently configured addon service. Wago is configured with
