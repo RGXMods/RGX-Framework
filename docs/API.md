@@ -65,6 +65,7 @@ Complete public API by module. See individual module docs for deeper detail:
 | `RGX:GetTradingPost()` | RGXTradingPost |
 | `RGX:GetPrey()` | RGXPrey |
 | `RGX:GetWorldMap()` | RGXWorldMap |
+| `RGX:GetEnvironment()` | RGXEnvironment |
 
 ### Output
 
@@ -1302,5 +1303,19 @@ World-map pin and waypoint primitives. Pin methods manage frames on the world ma
 | `RGXWorldMap:GetWorldDistance(instance, x1, y1, x2, y2)` | Returns distance between two world points |
 
 The worldmap module registers with `category = "game"`. Every coordinate call is capability-gated: a flavor that lacks an API (for example `C_Map.GetMapWorldSize` on classic-era/tbc/mists) returns documented nils, never errors. The `RGXWorldMap` global is a compatibility alias.
+
+## Environment (`RGXEnvironment`)
+
+Time-of-day and water detection for content whose item bonuses depend on when and where the player is (for example Forever gear that is "doubled at Night", "doubled during the Day" or "doubled while in or on Water"). Biome conditions stay in the worldmap module; this module owns the two environment signals the client exposes directly.
+
+| Method | Description |
+|---|---|
+| `RGXEnvironment:GetState()` | Fresh read: `{ day = boolean, night = boolean, water = boolean }` |
+| `RGXEnvironment:GetActive()` | Active condition keys in `CONDITIONS` order (`"night"`, `"day"`, `"water"`) |
+| `RGXEnvironment:IsActive(key)` | Whether one condition is currently true |
+| `RGXEnvironment:OnChange(fn)` | Subscribe to changes; returns an unsubscribe function. The shared framework timer starts with the first subscriber and stops with the last |
+| `RGXEnvironment:Start()` / `RGXEnvironment:Stop()` | Explicitly run or stop the shared 1s poll |
+
+Day/night uses `C_DateAndTime.IsDayTime()` and falls back to the `GetGameTime()` hour (06:00-17:59 is day). Water is `IsSwimming()` or `IsSubmerged()`. The module registers with `category = "game"`; the `RGXEnvironment` global is a compatibility alias. The module never guesses: an unavailable API simply reports that condition false.
 
 Every module above is loaded by the XML loader. There are no dormant modules.

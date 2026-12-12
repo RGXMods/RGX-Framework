@@ -56,6 +56,7 @@
   <Script file="modules/levelup/levelup.lua" />
   <Script file="modules/quest/quest.lua" />
   <Script file="modules/honor/honor.lua" />
+  <Script file="modules/environment/environment.lua" />
   <Script file="modules/delves/delves.lua" />
   <Script file="modules/housing/housing.lua" />
   <Script file="modules/tradingpost/tradingpost.lua" />

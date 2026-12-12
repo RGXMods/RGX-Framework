@@ -1272,6 +1272,50 @@
       ]
     },
     {
+      "module": "environment",
+      "getter": "RGX:GetEnvironment()",
+      "global": "RGXEnvironment",
+      "owner": "modules/environment/environment.lua",
+      "category": "game",
+      "stability": "stable",
+      "flavors": null,
+      "methods": [
+        {
+          "name": "GetActive",
+          "params": []
+        },
+        {
+          "name": "GetState",
+          "params": []
+        },
+        {
+          "name": "IsActive",
+          "params": [
+            "key"
+          ]
+        },
+        {
+          "name": "OnChange",
+          "params": [
+            "callback"
+          ]
+        },
+        {
+          "name": "Start",
+          "params": []
+        },
+        {
+          "name": "Stop",
+          "params": []
+        }
+      ],
+      "introduced": null,
+      "authorable": false,
+      "preview": "unavailable",
+      "docs": null,
+      "safety": []
+    },
+    {
       "module": "fonts",
       "getter": "RGX:GetFonts()",
       "global": "RGXFonts",

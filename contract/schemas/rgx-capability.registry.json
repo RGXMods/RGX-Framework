@@ -314,6 +314,30 @@
       "trackingIssue": 133
     },
     {
+      "id": "module.environment",
+      "name": "environment",
+      "classification": "Module",
+      "owner": "modules/environment/environment.lua",
+      "purpose": "Registered environment capability",
+      "status": "Implemented",
+      "priorArt": [],
+      "apiEvidence": [],
+      "clientSupport": {
+        "source": "rgx-api.catalog.json",
+        "flavors": null
+      },
+      "dependencies": [],
+      "publicContract": "catalog:environment",
+      "performance": "See the owning implementation; static catalog enumeration is not a performance claim.",
+      "testCoverage": [
+        "Static API/architecture gates and applicable owner runtime harnesses"
+      ],
+      "consumerCoverage": [],
+      "licenseStatus": "RGX original",
+      "acceptanceCriteria": "Confirm consumer coverage and required per-client behavior before marking Validated.",
+      "trackingIssue": 133
+    },
+    {
       "id": "module.fonts",
       "name": "Typography registration, styling, selectors and previews",
       "classification": "Library",
