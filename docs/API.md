@@ -321,9 +321,9 @@ Callback signature: `function(self, ...) end`. It runs after the original with t
 | `RGX:NewDatabase(name, defaults, opts)` | Profile-aware SavedVariables proxy with metamethod access; `opts`: `{ global, char, profileIsGlobal, legacyFlat, onSwitch }`. `legacyFlat=true` migrates an older flat settings table into the Default profile instead of discarding or aliasing it. |
 | `RGX:DB(name, defaults)` | Simple (non-profile) SavedVariables table with deep-merged defaults |
 | `RGX:GetDB()` | The framework's own `RGXFrameworkDB` reference |
-| `RGX:DBGet(db, path, fallback)` / `RGX:DBSet(db, path, value)` | Dotted-path get/set (`"a.b.c"`) |
+| `RGX:DBGet(db, path, fallback)` / `RGX:DBSet(db, path, value)` | Dotted-path get/set (`"a.b.c"`). A numeric segment reads the number key when the string key is absent; a dotted write updates an existing number key but creates a string key otherwise. Table paths keep exact keys and are how you address arrays. |
 | `RGX:MigrateDB(db, name, currentVersion, migrations)` | Ordered version-based migrations. Each step runs against a detached copy; a failing step leaves no partial writes and completed steps stay durable. |
-| `RGX:SerializeTable(t)` / `RGX:DeserializeTable(str)` | Table ↔ string for import/export |
+| `RGX:SerializeTable(t)` / `RGX:DeserializeTable(str)` | Table ↔ string for import/export. Keys and strings escape separators; numeric-looking keys decode as numbers (legacy wire compatibility) |
 | `RGX:ShowExportDialog(title, data)` / `RGX:ShowImportDialog(title, onImport)` | Copy-paste dialogs. Default titles and buttons resolve through the locale registry. |
 
 The proxy returned by `NewDatabase` carries profile CRUD (verified against `core/systems/database.lua`):

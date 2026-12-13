@@ -2,7 +2,9 @@
 // Targeted rule/needs regression for the shared include, not a general GitLab
 // evaluator. Real MR pipeline creation remains the integration acceptance gate.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { load } from "js-yaml";
@@ -69,6 +71,15 @@ assert(!mirrorScript.includes("--prune"), "mirror must not prune downstream refs
 assert(!/refs\/(?:heads|tags)\/\*/.test(mirrorScript), "mirror must not sweep wildcard refspecs");
 assert(mirrorScript.includes("HEAD:refs/heads/${CI_DEFAULT_BRANCH}"), "mirror must push only the default branch");
 assert(mirrorScript.includes("refs/tags/${CI_COMMIT_TAG}:refs/tags/${CI_COMMIT_TAG}"), "mirror must push only the tagged release");
+assert(mirrorScript.includes("releases/tags/"),
+  "mirror must ask GitHub whether an existing tag is already published");
+assert(mirrorScript.includes('force="--force"'),
+  "mirror must be able to move an unpublished tag");
+assert(mirrorScript.includes("is already published on GitHub; leaving it untouched"),
+  "mirror must leave a published tag untouched");
+const forcedMirrorLines = mirrorScript.split("\n").filter((line) => line.includes("$force"));
+assert(forcedMirrorLines.length === 2 && forcedMirrorLines.every((line) => line.includes("refs/tags/")),
+  "mirror may force only a tag push, never a branch");
 for (const command of config["addon:validate"].script) {
   assert(!/\n\s*&&/.test(command), "YAML folding must not put && at the start of a shell line");
 }
@@ -92,4 +103,49 @@ for (const gate of [
 }
 assert(gates.rules?.some((rule) => rule.if === '$CI_PIPELINE_SOURCE == "merge_request_event"'),
   "framework:gates must run on merge request pipelines");
+
+// Run the real package-boundary gate against .pkgmeta fixtures: a stale
+// manifest must fail on the MR, not at the tag.
+const boundary = config["addon:validate"].script.find((command) => command.includes("package boundary OK"));
+assert(boundary, "addon:validate must include the package-boundary gate");
+const heredoc = boundary.match(/node - <<'NODE'\r?\n([\s\S]*?)\r?\n\s*NODE/);
+assert(heredoc, "package-boundary gate must keep its node heredoc");
+const probe = (manifest) => {
+  const dir = mkdtempSync(join(tmpdir(), "rgx-pkgmeta-"));
+  mkdirSync(join(dir, "tests"));
+  mkdirSync(join(dir, "tools"));
+  writeFileSync(join(dir, ".pkgmeta"), manifest);
+  try {
+    execFileSync("node", ["-e", heredoc[1]], { cwd: dir, stdio: "pipe" });
+    return 0;
+  } catch (error) {
+    return error.status ?? 1;
+  }
+};
+assert.equal(probe("package-as: X\nignore:\n  - tests\n  - tools\n"), 0,
+  "a .pkgmeta that ignores tests must pass");
+assert.equal(probe("package-as: X\nignore:\n  - tests\n"), 0,
+  "tools is a structural packager exclusion and needs no .pkgmeta entry");
+assert.equal(probe("package-as: X\nignore:\n  - tools\n"), 1,
+  "a .pkgmeta missing tests must fail");
+assert.equal(probe("package-as: X\n"), 1,
+  "a .pkgmeta without an ignore list must fail");
+
+// A heredoc terminator or a stray shell token in an inline script fails at
+// runtime, not in the YAML parser. Syntax-check every shared script entry.
+const syntaxCheck = (document) => {
+  for (const [name, job] of Object.entries(document)) {
+    if (!job || !Array.isArray(job.script)) continue;
+    for (const command of job.script) {
+      try {
+        execFileSync("sh", ["-n"], { input: command, stdio: "pipe" });
+      } catch (error) {
+        assert.fail(`${name}: shell syntax error: ${error.stderr?.toString().trim() || error.message}`);
+      }
+    }
+  }
+};
+syntaxCheck(config);
+syntaxCheck(framework);
+
 console.log(`GITLAB PIPELINE RULES OK  ${checks} source/tooling scenarios; framework full gates + required validation preserved; public mirror gated by PUBLIC_MIRROR_ENABLED`);

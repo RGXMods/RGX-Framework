@@ -200,7 +200,6 @@ do
     _G[name] = nil
 end
 
-if #failures > 0 then
 -- ── Dotted-path helpers (mutation coverage): string paths, table paths,
 --        missing nodes, intermediate creation, and guard returns.
 local pathDB = { a = { b = { c = 7 } }, items = { [3] = "three" } }
@@ -211,8 +210,20 @@ check(RGX:DBGet(pathDB, "a.missing.deep", "fallback") == "fallback",
 check(RGX:DBGet(pathDB, "items.3") == "three", "numeric string path segments must index")
 check(RGX:DBGet(pathDB, nil, "fb") == pathDB, "a nil path must return the table itself")
 check(RGX:DBGet(pathDB, "x", 99) == 99, "a missing top segment must return the fallback")
+local mixed = { [3] = "number key", ["3"] = "string key" }
+check(RGX:DBGet(mixed, "3") == "string key", "a literal string key wins over its number fallback")
+check(RGX:DBGet(mixed, { 3 }) == "number key", "a table path addresses the number key exactly")
+local legacy = RGX:DeserializeTable("RGX_DB_v1:T{items=T{3=Sthree}}")
+check(legacy and RGX:DBGet(legacy, "items.3") == "three",
+    "an old save with a number key is reachable through a dotted path")
 RGX:DBSet(pathDB, "new.deeper.leaf", 42)
 check(pathDB.new.deeper.leaf == 42, "DBSet must create intermediate tables")
+RGX:DBSet(pathDB, "items.3", "updated")
+check(pathDB.items[3] == "updated" and pathDB.items["3"] == nil,
+    "a dotted write updates an existing number key instead of creating a string twin")
+RGX:DBSet(pathDB, "items.9", "nine")
+check(pathDB.items["9"] == "nine" and pathDB.items[9] == nil,
+    "a dotted write creates a string key when neither exists (no format change)")
 RGX:DBSet(pathDB, { "items", 4 }, "four")
 check(pathDB.items[4] == "four", "DBSet must accept table paths")
 check(RGX:DBSet(pathDB, nil, 1) == false, "DBSet with a nil path must refuse")
@@ -228,6 +239,7 @@ local wireSample = {
     nested = { deep = { deeper = { leaf = "\\;" } }, empty = nil },
     numericKey = 5,
     strKey = { ["123"] = "numeric-string key" },
+    specialKey = { ["a=b;c"] = "escaped key" },
 }
 local encoded = RGX:SerializeTable(wireSample)
 local decoded = RGX:DeserializeTable(encoded)
@@ -240,14 +252,17 @@ check(decoded.nested and decoded.nested.deep and decoded.nested.deep.deeper.leaf
     "deeply nested escapes must round-trip")
 check(type(decoded.numericKey) == "number" and decoded.numericKey == 5,
     "a nil table value must not break the tree")
-check(decoded.strKey["123"] == "numeric-string key",
-    "string keys must be escaped and recoverable")
+check(decoded.strKey[123] == "numeric-string key",
+    "numeric-looking string keys decode as numbers (legacy wire compatibility)")
+check(decoded.specialKey["a=b;c"] == "escaped key",
+    "string keys with separators must be escaped and recoverable")
 check(RGX:DeserializeTable("") == nil, "an empty wire string must deserialize to nil")
 check(RGX:DeserializeTable("RGX_DB_v1:T") == nil or type(RGX:DeserializeTable("RGX_DB_v1:T")) == "table",
     "a malformed body must not crash")
 
 
-__rgxDbTestResult = "FAILED (" .. #failures .. "): " .. table.concat(failures, " | ")
+if #failures > 0 then
+    __rgxDbTestResult = "FAILED (" .. #failures .. "): " .. table.concat(failures, " | ")
 else
     __rgxDbTestResult = "PASSED"
 end

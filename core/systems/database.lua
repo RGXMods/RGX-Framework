@@ -54,6 +54,28 @@ local function MergeTable(target, source)
         end
     end
 end
+-- Dotted paths are strings, but legacy saves and array-style tables may store
+-- the same segment as a number: the wire format has always decoded numeric
+-- keys as numbers. A string segment falls back to its canonical number key
+-- when the literal string key is absent; a table path keeps the caller's exact
+-- keys. New dotted writes create string keys, so the saved format does not
+-- silently change.
+local function NumericKey(key)
+    if type(key) ~= "string" then return nil end
+    local number = tonumber(key)
+    if number ~= nil and number > -math.huge and number < math.huge and tostring(number) == key then
+        return number
+    end
+end
+
+local function ResolveKey(node, key, allowNumeric)
+    if allowNumeric and type(node) == "table" and type(key) == "string" and node[key] == nil then
+        local numeric = NumericKey(key)
+        if numeric ~= nil and node[numeric] ~= nil then return numeric end
+    end
+    return key
+end
+
 -- Read a nested key from a table using a dot-path string or array of keys.
 local function GetPath(tbl, path, fallback)
     if not path then return tbl end
@@ -67,7 +89,7 @@ local function GetPath(tbl, path, fallback)
     elseif type(path) == "string" then
         for key in path:gmatch("[^%.]+") do
             if type(node) ~= "table" then return fallback end
-            node = node[key]
+            node = node[ResolveKey(node, key, true)]
             if node == nil then return fallback end
         end
     else
@@ -102,11 +124,12 @@ end
 -- Write a nested key in a table. Creates intermediate tables as needed.
 local function SetPath(tbl, path, value)
     if not path then return false end
-    local keys
+    local keys, stringPath
     if type(path) == "table" then
         keys = path
     elseif type(path) == "string" then
         keys = {}
+        stringPath = true
         for key in path:gmatch("[^%.]+") do
             keys[#keys + 1] = key
         end
@@ -116,11 +139,12 @@ local function SetPath(tbl, path, value)
     if #keys == 0 then return false end
     local node = tbl
     for i = 1, #keys - 1 do
-        local key = keys[i]
+        local key = ResolveKey(node, keys[i], stringPath)
         if type(node[key]) ~= "table" then node[key] = {} end
         node = node[key]
     end
-    node[keys[#keys]] = value
+    local key = ResolveKey(node, keys[#keys], stringPath)
+    node[key] = value
     return true
 end
 
