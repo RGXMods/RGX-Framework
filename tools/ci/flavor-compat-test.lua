@@ -24,8 +24,8 @@ check(RGX.API.CanAccessValue(123), "value access capability")
 check(RGX.API.CanAccessTable({}), "table access capability")
 check(RGX.API.ShouldAurasBeSecret() == false, "unrestricted flavor aura policy")
 check(RGX:HasCapability("auraSecrecy") == (expectedFlavor ~= "cata"), "aura secrecy capability")
-check(RGX:HasCapability("combatLogEvent") == (expectedFlavor ~= "retail" and expectedFlavor ~= "forever"),
-    "CLEU capability: Interface 12 clients reject addon CLEU registration")
+check(RGX:HasCapability("combatLogEvent") == (expectedFlavor ~= "retail"),
+    "CLEU capability: Retail Interface 12 rejects addon registration; Forever and Classic accept it")
 
 local quest = RGX.API.GetQuestLogInfo(1)
 check(type(quest) == "table" and quest.questID == 456, "quest normalization")

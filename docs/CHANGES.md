@@ -1,5 +1,19 @@
 # Changes
 
+## Source-tree changes
+
+The following correction is present in source and has not been published.
+
+- Frame-event registration refuses callback-only or unverifiable event types
+  before any native attempt. The legacy combat-log capability now checks that
+  dispatch contract as well as the client family; callback-only Forever builds
+  no longer enter the forbidden CLEU registration retry loop.
+- Game modules acquire event watchers on first subscription and release them
+  with the last. Combat and auras split into independent trigger groups,
+  narrow unit groups register natively, and idle startup performs no watcher or
+  scan work. `PetBattles`, `Delves` and `Inventory` follow the same rule while
+  their state queries remain live.
+
 ## Current Release
 
 ### [v2.27.0](changelogs/2.27.0.md) - 2026-12-13

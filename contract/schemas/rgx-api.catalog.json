@@ -1976,6 +1976,12 @@
           "params": [
             "fn"
           ]
+        },
+        {
+          "name": "OnRecipeLooted",
+          "params": [
+            "fn"
+          ]
         }
       ],
       "introduced": "1.9.0",

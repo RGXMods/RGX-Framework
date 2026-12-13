@@ -38,6 +38,12 @@ try {
       if row then return row[1], row[2], row[3], row[4] end
     end
 
+    C_TradeSkillUI = {
+      GetTradeSkillLineForRecipe = function(recipeID)
+        if recipeID == 12345 or recipeID == 22222 then return 171, professions[171][1] end
+      end,
+    }
+
     local chunk = assert(loadstring(__professionSource, "@modules/profession/profession.lua"))
     chunk("RGX-Framework", RGX)
     assert(registeredName == "profession" and type(registeredModule) == "table", "profession module must register")
@@ -45,6 +51,7 @@ try {
     local Profession = registeredModule
     Profession:Init()
     assert(events.SKILL_LINES_CHANGED and events.LEARNED_SPELL_IN_SKILL_LINE, "profession events must register")
+    assert(events.NEW_RECIPE_LEARNED, "the client's dedicated recipe-learned event must register")
 
     local checks = 0
     local function check(condition, message)
@@ -56,8 +63,8 @@ try {
     Profession:OnSkillUp(function(name, newSkill, oldSkill, maxSkill, delta)
       gains[#gains + 1] = { name, newSkill, oldSkill, maxSkill, delta }
     end)
-    Profession:OnRecipeLearned(function(spellID, skillLineIndex, professionName)
-      recipes[#recipes + 1] = { spellID, skillLineIndex, professionName }
+    Profession:OnRecipeLearned(function(spellID, skillLineIndex, professionName, recipeLevel, baseRecipeID)
+      recipes[#recipes + 1] = { spellID, skillLineIndex, professionName, recipeLevel, baseRecipeID }
     end)
 
     -- Initial and unchanged snapshots never emit historical gains.
@@ -114,9 +121,20 @@ try {
     check(gains[3][2] == 2 and gains[3][3] == 1 and gains[3][5] == 1,
       "the remaining skill callback receives the correct payload")
 
+    -- The dedicated trade-skill event is the live Forever recipe path. It uses
+    -- the same identity cache as the compatibility event and preserves rank IDs.
+    events.NEW_RECIPE_LEARNED(nil, 22222, 2, 22220)
+    check(#recipes == 3 and recipes[3][1] == 22222 and recipes[3][2] == 171
+      and recipes[3][3] == "Blacksmithing" and recipes[3][4] == 2 and recipes[3][5] == 22220,
+      "NEW_RECIPE_LEARNED carries recipe, profession and rank identity")
+    events.NEW_RECIPE_LEARNED(nil, 22222, 2, 22220)
+    events.LEARNED_SPELL_IN_SKILL_LINE(nil, 22222, 171, false)
+    events.NEW_RECIPE_LEARNED(nil, 99999)
+    check(#recipes == 3, "duplicate cross-event recipes and unknown recipes stay silent")
+
     Profession:Cleanup()
-    check(events.SKILL_LINES_CHANGED == nil and events.LEARNED_SPELL_IN_SKILL_LINE == nil,
-      "cleanup must unregister profession events")
+    check(events.SKILL_LINES_CHANGED == nil and events.LEARNED_SPELL_IN_SKILL_LINE == nil
+      and events.NEW_RECIPE_LEARNED == nil, "cleanup must unregister profession events")
     check(Profession._eventsInit == false, "cleanup resets initialization state")
     Profession:Init()
     check(Profession._eventsInit == true, "profession can initialize after cleanup")
@@ -130,7 +148,7 @@ try {
       checks, tostring(_VERSION))
   `);
   const count = lua.ctx.__professionCheckCount ?? 0;
-  if (count < 18) throw new Error(`profession harness ran too few checks: ${count}`);
+  if (count < 21) throw new Error(`profession harness ran too few checks: ${count}`);
   console.log(lua.ctx.__professionTestResult);
 } finally {
   lua.global.close();

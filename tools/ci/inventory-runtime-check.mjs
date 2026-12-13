@@ -20,12 +20,20 @@ const scenarios = [
     assert(rawget(_G, "RGXInventory") == nil, "registry-only inventory must not add a public global")
     assert(loadstring(initializationSource))("RGX-Framework", RGX)
     RGX:FireEvent("ADDON_LOADED", "RGX-Framework")
-    assert(I._eventsInit == true, "registry-only inventory must initialize through the real lifecycle")
+    assert(I._initialized == true, "registry-only inventory must initialize through the real lifecycle")
+    assert(I._eventsInit ~= true, "idle inventory must not start bag watchers")
     RGX._registrationDriver.scripts.OnUpdate(RGX._registrationDriver)
     I:Init(); I:Init()
+    assert(RGX.eventFrame.attempts.BAG_UPDATE_DELAYED == nil,
+      "idle Init must not register a bag watcher")
+    local stop = I:OnChanged(function() end)
+    RGX._registrationDriver.scripts.OnUpdate(RGX._registrationDriver)
     assert(RGX.eventFrame.attempts.BAG_UPDATE_DELAYED == 1)
     assert(RGX.eventFrame.attempts.GET_ITEM_INFO_RECEIVED == 1)
     assert(RGX.eventFrame.attempts.BAG_UPDATE == nil)
+    stop()
+    assert(RGX.eventFrame.registered.BAG_UPDATE_DELAYED == nil,
+      "last inventory unsubscribe must release the bag watcher")
   `],
   ["modern counts map bank flags without treating uses as a bank", `
     C_Item.GetItemCount = function(...)

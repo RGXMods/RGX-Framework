@@ -8,7 +8,8 @@ const lua=await Lua.create();
 lua.ctx.source=readFileSync(join(root,'libraries/dropdowns/dropdowns.lua'),'utf8');
 try {
  lua.doStringSync(`
-  RGXFramework={RegisterModule=function(self,_,module)self.dropdown=module end,Debug=function()end}
+  RGXFramework={RegisterModule=function(self,_,module)self.dropdown=module end,Debug=function()end,
+    GetDesign=function()return {Unpack=function(_,key)assert(key=='primary')return 0.02,0.87,0.98 end} end}
   UIParent={}
   local modernCalls=0
   function CreateFrame(_,_,_,template)
@@ -51,7 +52,7 @@ try {
   local function widget()
     local w={}
     function w:SetPoint()end function w:SetSize()end function w:SetWidth()end
-    function w:SetText(text)self.text=text end
+    function w:SetText(text)self.text=text end function w:SetTextColor(...)self.textColor={...}end
     function w:SetDefaultText(text)self.default=text end
     function w:OverrideText(text)self.override=text end
     function w:CreateFontString()return widget()end
@@ -67,6 +68,7 @@ try {
   local changes=0
   local holder=RGXFramework.dropdown:CreateNestedDropdown(UIParent,{value=1,
     items={{text='One',value=1},{text='Two',value=2}},onChange=function()changes=changes+1 end})
+  assert(holder.label.textColor[1]==0.02 and holder.label.textColor[3]==0.98,'selector labels follow the theme primary, not the client gold')
   holder:SetValue(2)
   assert(holder.value==2 and holder.dropdown.override=='Two' and changes==0)
   radios[1]()
@@ -75,4 +77,5 @@ try {
  console.log('PASS modern context menu works without selection-dropdown templates or legacy globals');
  console.log('PASS complete legacy menu path and rejection of missing toggle capability');
  console.log('PASS modern selection restores silently and updates its visible label after user selection');
+ console.log('PASS selector labels follow the theme primary instead of the client gold');
 } finally {lua.global.close();}

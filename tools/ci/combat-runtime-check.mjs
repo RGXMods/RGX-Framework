@@ -18,8 +18,38 @@ try {
   });
 
   lua.doStringSync(`
-    -- ── RGX stand-in: capture registrations, no real event system.
+    -- ── RGX stand-in: capture registrations, no real event system. The
+    -- dispatcher mirrors the framework's per-id and per-unit filtering so two
+    -- demand groups may share an event without overwriting each other.
     local events = {}
+    local registrations = {}
+    local registrationSerial = 0
+    local function refreshEvent(event)
+      local list = {}
+      for _, entry in pairs(registrations[event] or {}) do list[#list + 1] = entry end
+      if #list == 0 then events[event] = nil return end
+      events[event] = function(_, unit, ...)
+        for _, entry in ipairs(list) do
+          if entry.units == nil or (type(unit) == "string" and entry.units[unit]) then
+            entry.handler(_, unit, ...)
+          end
+        end
+      end
+    end
+    local function addRegistration(event, handler, units, id)
+      registrationSerial = registrationSerial + 1
+      if type(id) ~= "string" then id = "handler:" .. registrationSerial end
+      registrations[event] = registrations[event] or {}
+      registrations[event][id] = { handler = handler, units = units }
+      refreshEvent(event)
+      return id
+    end
+    local function removeRegistration(event, id)
+      if registrations[event] and type(id) == "string" then
+        registrations[event][id] = nil
+        refreshEvent(event)
+      end
+    end
     local auraState = {}
     local auraCallbacks = {}
     local Auras = {
@@ -41,13 +71,30 @@ try {
       Error = function() end,
       HasCapability = function(_, name) return name == "combatLogEvent" end,
       GetAuras = function() return Auras end,
-      API = { CanAccessValue = function(value) return value ~= "secret" end },
-      RegisterEvent = function(_, event, handler)
-        events[event] = handler
+      API = { CanAccessValue = function(value)
+        if value == "secret" then return false end
+        if type(value) == "table" and value.mockSecret then return false end
+        return true
+      end },
+      RegisterEvent = function(_, event, handler, id)
+        return addRegistration(event, handler, nil, id)
+      end,
+      RegisterUnitEvent = function(_, event, unit, handler, id)
+        local units
+        if type(unit) == "table" then
+          units = {}
+          for _, token in ipairs(unit) do units[token] = true end
+        else
+          units = { [unit] = true }
+        end
+        return addRegistration(event, handler, units, id)
+      end,
+      UnregisterEvent = function(_, event, id)
+        removeRegistration(event, id)
         return true
       end,
-      RegisterUnitEvent = function(_, event, unit, handler)
-        events[event] = handler
+      UnregisterUnitEvent = function(_, event, id)
+        removeRegistration(event, id)
         return true
       end,
       After = function() end,
@@ -67,6 +114,14 @@ try {
     UnitName = function(unit) return unitNames[unit] end
     InCombatLockdown = function() return false end
     UnitAffectingCombat = function() return false end
+    local healthValue = { player = 50, target = 50 }
+    local healthMax = { player = 100, target = 100 }
+    UnitHealth = function(unit) return healthValue[unit] or 0 end
+    UnitHealthMax = function(unit) return healthMax[unit] or 0 end
+    local powerValue, powerMax, powerToken = 50, 100, "MANA"
+    UnitPower = function(unit) return unit == "player" and powerValue or 0 end
+    UnitPowerMax = function(unit) return unit == "player" and powerMax or 0 end
+    UnitPowerType = function(unit) return 0, unit == "player" and powerToken or nil end
     local now = 1000
     GetTime = function() return now end
     COMBATLOG_OBJECT_TYPE_PLAYER = 0x00000400
@@ -102,7 +157,14 @@ try {
     assert(Combat, "combat module did not register its global")
     Combat:Init()
     installAuraEvent()
-    assert(events.COMBAT_LOG_EVENT_UNFILTERED, "Init must register the combat-log event")
+    assert(not events.COMBAT_LOG_EVENT_UNFILTERED,
+      "idle Init must not register the combat-log event")
+    local demandProbe = Combat:OnKill(function() end)
+    assert(events.COMBAT_LOG_EVENT_UNFILTERED,
+      "first combat-log subscription must register the combat-log event")
+    demandProbe()
+    assert(not events.COMBAT_LOG_EVENT_UNFILTERED,
+      "last combat-log unsubscribe must release the combat-log event")
 
     local checks = 0
     local function check(cond, msg)
@@ -169,9 +231,12 @@ try {
     check(#damaged == 2, "damage to a non-player must not fire OnPlayerDamaged")
 
     -- ── 5: player crits fire OnCrit; player crit heals fire OnCritHeal.
-    local crits, critHeals = {}, {}
+    local crits, critHeals, critHealsReceived = {}, {}, {}
     Combat:OnCrit(function(amount, spellName, isSwing) crits[#crits + 1] = { amount, spellName, isSwing } end)
     Combat:OnCritHeal(function(amount, spellName) critHeals[#critHeals + 1] = { amount, spellName } end)
+    Combat:OnCritHealReceived(function(amount, spellName, sourceName)
+      critHealsReceived[#critHealsReceived + 1] = { amount, spellName, sourceName }
+    end)
     base("SPELL_DAMAGE", "Player-1234", "Boss-9",
       555, "Pyroblast", 4, 3000, 0, 2, 0, 0, 10, true)
     events.COMBAT_LOG_EVENT_UNFILTERED()
@@ -187,6 +252,184 @@ try {
     events.COMBAT_LOG_EVENT_UNFILTERED()
     check(#critHeals == 1 and critHeals[1][1] == 2000 and critHeals[1][2] == "Regrowth",
       "player critical heal must fire OnCritHeal(2000, Regrowth)")
+    check(#critHealsReceived == 1 and critHealsReceived[1][1] == 2000
+      and critHealsReceived[1][2] == "Regrowth" and critHealsReceived[1][3] == "Source",
+      "a critical heal on the player must also fire OnCritHealReceived with amount, spell and source")
+
+    -- ── 5b: received crit heals are destination-based and crit-only.
+    base("SPELL_HEAL", "Healer-1", "Player-1234",
+      1234, "Healing Wave", 1, 1000, 0, 0, false)
+    events.COMBAT_LOG_EVENT_UNFILTERED()
+    check(#critHealsReceived == 1, "a non-critical heal on the player must not fire OnCritHealReceived")
+    base("SPELL_HEAL", "Healer-1", "Player-1234",
+      1234, "Healing Wave", 1, 1500, 0, 0, true)
+    events.COMBAT_LOG_EVENT_UNFILTERED()
+    check(#critHealsReceived == 2 and critHealsReceived[2][1] == 1500
+      and critHealsReceived[2][2] == "Healing Wave" and critHealsReceived[2][3] == "Source",
+      "another healer's crit on the player must fire OnCritHealReceived")
+    check(#critHeals == 1, "another healer's crit must not fire the outgoing OnCritHeal")
+    base("SPELL_HEAL", "Healer-1", "Victim-7",
+      1234, "Healing Wave", 1, 1500, 0, 0, true)
+    events.COMBAT_LOG_EVENT_UNFILTERED()
+    check(#critHealsReceived == 2, "a crit heal on another unit must not fire OnCritHealReceived")
+
+    -- ── 5c: periodic crits and out-of-combat self-heals use the same callbacks.
+    local critsBeforePeriodic = #crits
+    base("SPELL_PERIODIC_DAMAGE", "Player-1234", "Boss-9",
+      666, "Shadow Word: Pain", 32, 450, 0, 32, 0, 0, 10, true)
+    events.COMBAT_LOG_EVENT_UNFILTERED()
+    check(#crits == critsBeforePeriodic + 1 and crits[#crits][1] == 450
+      and crits[#crits][2] == "Shadow Word: Pain" and crits[#crits][3] == false,
+      "a player damage-over-time crit must fire OnCrit once")
+
+    Combat._inCombat = false
+    local outgoingBeforeDirect = #critHeals
+    local receivedBeforeDirect = #critHealsReceived
+    base("SPELL_HEAL", "Player-1234", "Player-1234",
+      1234, "Flash Heal", 8, 1200, 0, 0, true)
+    events.COMBAT_LOG_EVENT_UNFILTERED()
+    check(#critHeals == outgoingBeforeDirect + 1 and #critHealsReceived == receivedBeforeDirect + 1,
+      "a direct self-heal crit outside combat must fire outgoing and received callbacks")
+
+    base("SPELL_PERIODIC_HEAL", "Player-1234", "Player-1234",
+      1234, "Renew", 8, 600, 0, 0, true)
+    events.COMBAT_LOG_EVENT_UNFILTERED()
+    check(#critHeals == outgoingBeforeDirect + 2 and #critHealsReceived == receivedBeforeDirect + 2,
+      "a heal-over-time self-crit outside combat must fire outgoing and received callbacks")
+    Combat._inCombat = true
+
+    -- ── 5d: encounter start carries the encounter payload.
+    local encounterStarts = {}
+    Combat:OnEncounterStart(function(encounterID, encounterName, difficultyID, groupSize)
+      encounterStarts[#encounterStarts + 1] = { encounterID, encounterName, difficultyID, groupSize }
+    end)
+    check(type(events.ENCOUNTER_START) == "function", "Init must register ENCOUNTER_START")
+    events.ENCOUNTER_START(nil, 1234, "Test Boss", 1, 5)
+    check(#encounterStarts == 1 and encounterStarts[1][1] == 1234
+      and encounterStarts[1][2] == "Test Boss" and encounterStarts[1][3] == 1
+      and encounterStarts[1][4] == 5,
+      "ENCOUNTER_START must fire OnEncounterStart with id, name, difficulty and group size")
+
+    -- ── 5e: primary-resource crossings fire once across both power events.
+    local capped, low = {}, {}
+    Combat:OnResourceCapped(function() capped[#capped + 1] = true end)
+    Combat:OnResourceLow(function(pct) low[#low + 1] = pct end)
+    check(type(events.UNIT_POWER_UPDATE) == "function" and type(events.UNIT_POWER_FREQUENT) == "function",
+      "Init must register both power-delivery events")
+
+    events.UNIT_POWER_UPDATE(nil, "player", "MANA")
+    check(#capped == 0 and #low == 0, "the initial mana snapshot must not emit a crossing")
+    powerValue = 100
+    events.UNIT_POWER_FREQUENT(nil, "player", "MANA")
+    check(#capped == 1, "reaching full mana must fire ResourceCapped once")
+    events.UNIT_POWER_FREQUENT(nil, "player", "MANA")
+    events.UNIT_POWER_UPDATE(nil, "player", "MANA")
+    check(#capped == 1, "duplicate full-mana events must not retrigger ResourceCapped")
+    powerValue = 80
+    events.UNIT_POWER_UPDATE(nil, "player", "MANA")
+    powerValue = 100
+    events.UNIT_POWER_UPDATE(nil, "player", "MANA")
+    check(#capped == 2, "leaving and regaining full mana must re-arm ResourceCapped")
+    powerValue = 10
+    events.UNIT_POWER_FREQUENT(nil, "player", "MANA")
+    check(#low == 1 and low[1] == 0.1, "dropping below 20% mana must fire ResourceLow with its fraction")
+    events.UNIT_POWER_FREQUENT(nil, "player", "MANA")
+    events.UNIT_POWER_UPDATE(nil, "player", "MANA")
+    check(#low == 1, "duplicate low-mana events must not retrigger ResourceLow")
+    powerValue = 50
+    events.UNIT_POWER_UPDATE(nil, "player", "MANA")
+    powerValue = 10
+    events.UNIT_POWER_UPDATE(nil, "player", "MANA")
+    check(#low == 2, "recovering and dropping again must re-arm ResourceLow")
+
+    for _, token in ipairs({ "RAGE", "ENERGY" }) do
+      local cappedBefore, lowBefore = #capped, #low
+      powerToken, powerValue = token, 100
+      events.UNIT_POWER_UPDATE(nil, "player", token)
+      check(#capped == cappedBefore and #low == lowBefore,
+        token .. " becoming primary must seed silently instead of inheriting mana state")
+      powerValue = 50
+      events.UNIT_POWER_FREQUENT(nil, "player", token)
+      powerValue = 10
+      events.UNIT_POWER_FREQUENT(nil, "player", token)
+      check(#low == lowBefore + 1, token .. " must fire ResourceLow below 20%")
+      powerValue = 50
+      events.UNIT_POWER_UPDATE(nil, "player", token)
+      powerValue = 100
+      events.UNIT_POWER_UPDATE(nil, "player", token)
+      check(#capped == cappedBefore + 1, token .. " must fire ResourceCapped at 100%")
+    end
+    powerValue = 100
+    local cappedBeforeOtherUnit, lowBeforeOtherUnit = #capped, #low
+    events.UNIT_POWER_UPDATE(nil, "party1", "MANA")
+    check(#capped == cappedBeforeOtherUnit and #low == lowBeforeOtherUnit,
+      "another unit's power event must not trigger player callbacks")
+
+    -- ── 5f: restricted health/power never reaches comparison or arithmetic.
+    local lowHealth, execute = {}, {}
+    Combat:OnLowHealth(function() lowHealth[#lowHealth + 1] = true end)
+    Combat:OnExecuteWindow(function() execute[#execute + 1] = true end)
+    healthValue.player = 30
+    events.UNIT_HEALTH(nil, "player")
+    healthValue.target = 10
+    events.UNIT_HEALTH(nil, "target")
+    check(#lowHealth == 1 and #execute == 1,
+      "readable health values must retain low-health and execute callbacks")
+
+    local restrictedOperations = 0
+    local function RestrictedOperation()
+      restrictedOperations = restrictedOperations + 1
+      error("restricted numeric operation")
+    end
+    local restrictedNumber = setmetatable({ mockSecret = true }, {
+      __div = RestrictedOperation,
+      __le = RestrictedOperation,
+      __lt = RestrictedOperation,
+    })
+
+    healthValue.player = restrictedNumber
+    events.UNIT_HEALTH(nil, "player")
+    healthValue.player = 30
+    healthMax.player = restrictedNumber
+    events.UNIT_HEALTH(nil, "player")
+    healthValue.target = restrictedNumber
+    healthMax.target = 100
+    events.UNIT_HEALTH(nil, "target")
+    healthValue.target = 10
+    healthMax.target = restrictedNumber
+    events.UNIT_HEALTH(nil, "target")
+    check(#lowHealth == 1 and #execute == 1 and restrictedOperations == 0,
+      "secret current/max health must exit before comparison or division without callbacks")
+
+    healthValue.player = 50
+    healthMax.player = 100
+    events.UNIT_HEALTH(nil, "player")
+    healthValue.player = 30
+    events.UNIT_HEALTH(nil, "player")
+    healthValue.target = 50
+    healthMax.target = 100
+    events.UNIT_HEALTH(nil, "target")
+    healthValue.target = 10
+    events.UNIT_HEALTH(nil, "target")
+    check(#lowHealth == 2 and #execute == 2 and restrictedOperations == 0,
+      "health callbacks must resume after readable values return")
+
+    local cappedBeforeRestricted, lowBeforeRestricted = #capped, #low
+    powerValue = restrictedNumber
+    events.UNIT_POWER_UPDATE(nil, "player", "ENERGY")
+    powerValue = 100
+    powerMax = restrictedNumber
+    events.UNIT_POWER_FREQUENT(nil, "player", "ENERGY")
+    check(#capped == cappedBeforeRestricted and #low == lowBeforeRestricted and restrictedOperations == 0,
+      "secret current/max power must exit before comparison or division without callbacks")
+
+    powerMax = 100
+    powerValue = 50
+    events.UNIT_POWER_UPDATE(nil, "player", "ENERGY")
+    powerValue = 10
+    events.UNIT_POWER_UPDATE(nil, "player", "ENERGY")
+    check(#capped == cappedBeforeRestricted and #low == lowBeforeRestricted + 1 and restrictedOperations == 0,
+      "power callbacks must resume after readable values return")
 
     -- ── 5b: incoming crit heal and encounter start (#147).
     local incoming = {}
@@ -303,6 +546,7 @@ try {
 
     -- ── 10: an aura already active at initialization seeds silently.
     events = {}
+    registrations = {}
     auraState = { [10060] = true }
     loadCombat()
     Combat = _G.RGXCombat

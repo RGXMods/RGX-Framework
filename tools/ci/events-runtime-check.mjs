@@ -77,3 +77,6 @@ try {
 } finally {
   lua.global.close();
 }
+
+// Keep callback-only refusal covered by the normal aggregate runtime gate.
+await import("./callback-event-runtime-check.mjs");

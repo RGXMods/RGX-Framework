@@ -40,6 +40,8 @@ function rgxStub(lua) {
       Error = function() end,
       RegisterEvent = function(_, event, handler) events[event] = handler return true end,
       RegisterUnitEvent = function() return true end,
+      HasCapability = function(_, name) return name ~= "renown" end,
+      HasEvent = function() return true end,
       After = function() end,
       SendMessage = function() end,
       GetModule = function() return nil end,
@@ -239,25 +241,34 @@ await scenario("loot scans equipped counts, not the presence of a shared bag enu
 
 await scenario("loot reports each newly acquired item once and still reports rares", rgxStub(`
   NUM_BAG_SLOTS = 1
-  local isNew, quality = {}, {}
+  local isNew, quality, classID = {}, {}, {}
   C_Container = {
     GetContainerNumSlots = function() return 2 end,
-    GetContainerItemInfo = function(bag, slot) return { quality = quality[bag .. ":" .. slot] } end,
+    GetContainerItemInfo = function(bag, slot)
+      local key = bag .. ":" .. slot
+      return { quality = quality[key], itemID = 1000 + slot, hyperlink = "item:" .. (1000 + slot) }
+    end,
   }
+  C_Item = { GetItemInfoInstant = function(item)
+    local slot = tonumber(tostring(item):match("(%d+)$")) - 1000
+    return 1000 + slot, "Recipe", "", "", 0, classID["0:" .. slot] or 0, 0
+  end }
   C_NewItems = { IsNewItem = function(bag, slot) return isNew[bag .. ":" .. slot] == true end }
 
   loadModule(__lootSource, "modules/loot/loot.lua")
   local Loot = _G.RGXLoot
   Loot:Init()
 
-  local looted, rares = {}, {}
+  local looted, rares, recipeDrops = {}, {}, {}
   Loot:OnItemLooted(function(bag, slot, q) looted[#looted + 1] = { bag, slot, q } end)
   Loot:OnRareLoot(function(bag, slot, q) rares[#rares + 1] = { bag, slot, q } end)
+  Loot:OnRecipeLooted(function(bag, slot, q, itemID) recipeDrops[#recipeDrops + 1] = { bag, slot, q, itemID } end)
   local function update() RGX._events.BAG_NEW_ITEMS_UPDATED() end
 
   isNew["0:1"] = true; quality["0:1"] = 1
   update()
-  assert(#looted == 1 and looted[1][3] == 1 and #rares == 0, "a new common item fires OnItemLooted only")
+  assert(#looted == 1 and looted[1][3] == 1 and #rares == 0 and #recipeDrops == 0,
+    "a new common non-recipe item fires OnItemLooted only")
 
   update()
   assert(#looted == 1, "an item that stays flagged new must not fire again, fired " .. #looted)
@@ -279,6 +290,18 @@ await scenario("loot reports each newly acquired item once and still reports rar
   Loot:OnItemLooted(function() error("boom") end)
   isNew["0:2"] = nil; update(); isNew["0:2"] = true; quality["0:2"] = 1; update()
   assert(#looted == 4, "a failing callback must not block other callbacks")
+
+  -- A recipe later in the same bag scan must not disappear behind the first
+  -- generic item, and a repeated new-item flag must not replay it.
+  isNew["0:1"] = nil; isNew["0:2"] = nil; update()
+  isNew["0:1"] = true; quality["0:1"] = 1; classID["0:1"] = 0
+  isNew["0:2"] = true; quality["0:2"] = 2; classID["0:2"] = 9
+  update()
+  assert(#recipeDrops == 1 and recipeDrops[1][2] == 2 and recipeDrops[1][4] == 1002,
+    "a recipe in a later slot fires OnRecipeLooted with its item identity")
+  assert(#looted == 5 and looted[5][2] == 1, "the generic item callback remains independent")
+  update()
+  assert(#recipeDrops == 1, "a recipe that stays flagged new must not replay")
 `), { __lootSource: "modules/loot/loot.lua" });
 
 await scenario("honor seeds silently and retains its baseline through unreadable samples", rgxStub(`
@@ -363,6 +386,7 @@ await scenario("quest progress suppressed by cooldown is delivered, not lost", r
   Quest:Init()
 
   local progress = {}
+  Quest:OnAccepted(function() end)
   Quest:OnProgress(function(questID, snapshot, source) progress[#progress + 1] = { questID, snapshot and snapshot[1] and snapshot[1].fulfilled, source } end)
 
   RGX._events.QUEST_ACCEPTED(nil, 50)

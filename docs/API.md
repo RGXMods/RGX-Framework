@@ -180,6 +180,13 @@ the label; an empty prefix, or one equal to `name`, uses `label` (default `name`
 | `RGX:UnregisterAllEvents(id)` | Remove all handlers for an ID |
 | `RGX:FireEvent(event, ...)` | Manually dispatch into the event registry |
 
+The frame-event registration APIs return `false` for callback-only events
+reported by `C_EventUtils.IsCallbackEvent`, or when that predicate fails.
+They do not attempt the protected native frame registrar or retain a retry for
+that unsupported contract. A valid event name alone does not establish frame
+delivery or addon access; restricted callback events are not translated into
+legacy frame payloads.
+
 ### Unit Events
 
 | Method | Description |
@@ -838,6 +845,7 @@ Dragged offsets are written to both the consumer `storage[offsetKey]` and the fr
 | `Dropdowns:CreateContextMenu(parent, opts)` | Context menu (dropdowns module) |
 | `UI:CreateResetButton(parent, callback)` | Reset button |
 | `UI:CreateSection(parent, opts)` | Section divider with optional title |
+| `UI:CreateAddonHeader(parent, opts[, panel])` | Shared 64px addon header with 42px icon and three text lines; standard options panels use the same factory. Accepts `addonName`, `title`, `subtitle`, `icon`, `version`, `author`, `website`, `brand`; `contactEmail`, `websiteURL`, and `brandURL` provide copy targets. Clicking a contact opens a framework-styled selected-text popup for Ctrl+C. Optional `onVersionClick(version, header)` makes the version label clickable and exposes the action as `header.versionButton`; headers without the callback are unchanged. |
 | `UI:CreatePreviewFrame(parent, opts)` | Styled backdrop panel |
 
 ### Definition Editor (Source Development Slice)
@@ -1078,13 +1086,40 @@ Combat-state callback library. Every method registers a handler; all dispatch is
 | `Combat:OnInterrupt(fn)` | Player/pet successfully interrupts a target; callback receives `spellID, unit` |
 | `Combat:OnPlayerDamaged(fn)` / `OnPlayerHealed(fn)` | Player takes damage / is healed |
 | `Combat:OnCrit(fn)` / `OnCritHeal(fn)` | Player lands a crit / crit heal |
+| `Combat:OnCritHealReceived(fn)` | A heal from any source crits on the player; callback receives `amount, spellName, sourceName` |
+| `Combat:OnEncounterStart(fn)` / `OnEncounterEnd(fn)` | Boss encounter starts / ends; end callback includes `success` |
 | `Combat:OnLowHealth(fn)` | Player drops below low-health threshold |
 | `Combat:OnExecuteWindow(fn)` | Target enters execute range |
-| `Combat:OnResourceCapped(fn)` / `OnResourceLow(fn)` | Primary resource capped / low |
+| `Combat:OnResourceCapped(fn)` / `OnResourceLow(fn)` | Current primary resource reaches 100% / crosses below 20%; low callback receives its fraction. Both `UNIT_POWER_UPDATE` and `UNIT_POWER_FREQUENT` feed one edge-detected transition, including mana, rage and energy |
 | `Combat:OnTargetLost(fn)` / `OnProc(fn)` | Target lost / proc detected |
 | `Combat:IsInCombat()` / `Combat:GetDuration()` | Query current combat state |
+| `Combat:HasCombatLogEvents()` | Whether the legacy combat-log payload callbacks are supported by this client's frame-event contract |
+
+The combat-log-dependent callbacks (`OnKill`, outgoing/received critical hits
+and heals, player damage/healing) do not fire when `HasCombatLogEvents()` is
+false. Encounter, combat-state, health/resource, aura and interrupt callbacks
+remain independent. Forever 1.60.1.71139 exposes CLEU as a restricted callback
+event, not the frame event this parser consumes; its unavailable result is
+intentional, not a claim that restricted payloads can be read.
 
 Group-death callbacks use a roster cache populated on login, world entry and `GROUP_ROSTER_UPDATE`. A death reported for the player, an unknown unit or a restricted GUID does not fire. Bloodlust and Power Infusion use `RGXAuras`' accessible-only lookup and fire only on a false-to-true transition; the aura already present during initialization is a silent baseline, not a new application.
+
+Combat and aura subscriptions acquire only the trigger group they need on the
+first subscriber and release it with the last. Encounter, combat-state,
+health, power, target-lost, interrupt, encounter-end/victory and aura callbacks
+are independent: an encounter subscriber does not start health, power, cast or
+aura watchers, and a combat-log subscriber never starts the others. Narrow
+unit groups register through native `RegisterUnitEvent` where the client
+supports it and widen automatically when a plain handler for the same event
+exists. `RGXAuras` holds an implicit player watch only while at least one
+applied/removed/updated callback exists; explicit `WatchUnit` owners remain
+independent and are released only by `UnwatchUnit`. `RGXPetBattles`,
+`RGXDelves` and `RGXInventory` follow the same first-subscriber/last-releaser
+rule. State queries (`Combat:IsInCombat`, `RGXPetBattles:IsInBattle`,
+`RGXPetBattles:GetPetLevel`, `RGXInventory:GetItemCount`,
+`RGXAuras:HasPlayerAura`) stay live without acquiring watchers. Explicit
+`Init()` remains callable for legacy callers but performs no eager watcher or
+scan work.
 
 Interrupt callbacks correlate a recognized player/pet interrupt spell with a target's interrupted cast or stopped channel within 0.25 seconds. A mismatched accessible `interruptedBy` GUID rejects the event; restricted values are never inspected.
 
@@ -1114,10 +1149,17 @@ Profession skill and recipe acquisition callbacks. The module is registry-only; 
 | Method | Description |
 |---|---|
 | `Profession:OnSkillUp(fn)` | `fn(name, newSkill, oldSkill, maxSkill, delta)` when a known profession's skill increases; multi-point gains are one callback |
-| `Profession:OnRecipeLearned(fn)` | `fn(spellID, skillLineIndex, professionName)` for a newly learned non-guild-perk spell; duplicate recipe events are suppressed per session |
+| `Profession:OnRecipeLearned(fn)` | `fn(spellID, skillLineIndex, professionName, recipeLevel, baseRecipeID)` for a newly learned recipe; duplicate recipe events across `NEW_RECIPE_LEARNED` and `LEARNED_SPELL_IN_SKILL_LINE` are suppressed per session. Rank values are present only when the client supplies them |
 | `Profession:Cleanup()` | Unregister skill/recipe events and reset snapshot state; reinitialization seeds silently |
 
-`GetProfessions` / `GetProfessionInfo` supply skill snapshots on initialization and world entry. `SKILL_LINES_CHANGED` compares actual skill values: first sightings, replacement professions and decreases never emit a gain. `LEARNED_SPELL_IN_SKILL_LINE` supplies recipe events. Missing APIs leave the affected callback unsupported rather than fabricating an event.
+`GetProfessions` / `GetProfessionInfo` supply skill snapshots on initialization and world entry. `SKILL_LINES_CHANGED` compares actual skill values: first sightings, replacement professions and decreases never emit a gain. `NEW_RECIPE_LEARNED` is the primary recipe source where `C_TradeSkillUI.GetTradeSkillLineForRecipe` is available; `LEARNED_SPELL_IN_SKILL_LINE` remains a compatibility source and guild perks are excluded. Missing APIs leave the affected callback unsupported rather than fabricating an event.
+
+Skill and recipe subscriptions acquire independent watcher groups on first use.
+Recipe-only subscribers do not scan skills. Removing a group's last subscriber
+releases its events and cache; the next skill subscription seeds silently.
+Recipe deduplication lasts for the active recipe-watch session. Explicit
+`Init()` still starts both groups for legacy callers; automatic startup does
+not invoke it.
 
 ---
 
@@ -1316,13 +1358,21 @@ its flag clears. A UI reload clears this history.
 | Achievement (`RGXAchievement`) | `OnEarned(fn)`, `OnCriteriaEarned(fn)` |
 | LevelUp (`RGXLevelUp`) | `OnLevelUp(fn)` |
 | Collectibles (`RGXCollectibles`) | `OnMount(fn)`, `OnToy(fn)`, `OnTransmog(fn)`, `OnHeirloom(fn)` |
-| Loot (`RGXLoot`) | `OnItemLooted(fn)`, `OnRareLoot(fn)`, `OnCurrencyGained(fn)` |
+| Loot (`RGXLoot`) | `OnItemLooted(fn)`, `OnRareLoot(fn)`, `OnRecipeLooted(fn)`, `OnCurrencyGained(fn)`. Recipe loot reports `fn(bag, slot, quality, itemID)` only for newly acquired `Enum.ItemClass.Recipe` items, independently of the first generic item in the same bag update |
 | Quest (`RGXQuest`) | `OnAccepted(fn)`, `OnComplete(fn)`, `OnTurnedIn(fn)`, `OnProgress(fn)` |
 | Honor (`RGXHonor`) | `OnLevelUp(fn)`, `OnHonorGain(fn)` |
 | Delves (`RGXDelves`) | `OnCompanionLevelUp(fn)`, `OnLifeLost(fn)`, `OnLifeGained(fn)`, `GetCompanionLevel()`, `GetLivesRemaining()` |
 | Housing (`RGXHousing`) | `OnFavorGained(fn)`, `OnLevelUp(fn)`, `OnRewards(fn)`, `OnDecorCollected(fn)` |
 | TradingPost (`RGXTradingPost`) | `OnPurchase(fn)`, `OnCurrencyGained(fn)`, `GetCurrencyAmount()` |
 | Prey (`RGXPrey`) | `OnHuntStarted(fn)`, `OnAmbush(fn)`, `OnCapped(fn)`, `OnComplete(fn)` |
+
+LevelUp and Honor subscriptions start their required watchers on the first
+subscriber and return an idempotent unsubscribe closure. The last subscriber
+releases that group's events. Honor awards do not activate level/rank reads;
+level subscriptions do not activate honor-award parsing. The last level
+unsubscribe also cancels its pending check and clears its cached baseline.
+Explicit `Init()` remains available for legacy eager callers, but framework
+startup no longer invokes it for these two modules.
 
 ## WorldMap (`RGXWorldMap`)
 
