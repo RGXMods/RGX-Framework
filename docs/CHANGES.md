@@ -2,6 +2,7 @@
 
 ## December review branch (not in v2.26.0)
 
+- Split the timer bar implementation from framework registration for a [private embedding prototype](TIMERS.md#standalone-embedding-experiment-171). The full bundle retains `RGXTimers`.
 - Notify DataBroker observers when an existing object is registered with new attributes.
 - Return `false` for empty flat and profile write paths without changing settings.
 - Resume migrations from numeric string versions and report invalid checkpoints without replaying changes.

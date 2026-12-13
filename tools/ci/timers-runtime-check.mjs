@@ -10,20 +10,35 @@
 // matching WoW: a widget has no raw method fields, so the module's metatable
 // swap behaves the same way here as in the client. Unknown member access
 // raises instead of silently returning nil; known data fields read as nil.
-import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Lua } from "wasmoon-lua5.1";
+import { buildTimers } from "./timers-prototype.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
+const loader = readFileSync(join(ROOT, "RGX-Framework.xml"), "utf8");
+const bundled = [...loader.matchAll(/<Script file="libraries\/timers\/([^"]+)"/g)].map(match => match[1]);
+assert.deepEqual(bundled, ["bars.lua", "timers.lua"], "bundle must load portable bars before the RGX adapter");
 const files = {
   timers: join(ROOT, "libraries", "timers", "timers.lua"),
   test: join(HERE, "timers-runtime-test.lua"),
 };
 
 const lua = await Lua.create();
+const directory = mkdtempSync(join(tmpdir(), "rgx-timers-"));
 try {
+  buildTimers(directory);
+  const manifest = readFileSync(join(directory, "Timers.xml"), "utf8");
+  const embedded = [...manifest.matchAll(/<Script file="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(embedded, ["bars.lua", "timers-standalone.lua"]);
+  lua.ctx.barsSource = readFileSync(join(ROOT, "libraries/timers", bundled[0]), "utf8");
+  lua.ctx.embedSource = readFileSync(join(directory, embedded[0]), "utf8");
+  lua.ctx.adapterSource = readFileSync(join(directory, embedded[1]), "utf8");
+  assert.equal(lua.ctx.embedSource, lua.ctx.barsSource);
   lua.ctx.timersSource = readFileSync(files.timers, "utf8");
   lua.ctx.testSource = readFileSync(files.test, "utf8");
 
@@ -141,14 +156,17 @@ try {
     function FrameProto:CreateTexture() return setmetatable({ shown = false, path = nil }, textureMT) end
     function FrameProto:CreateFontString() return setmetatable({ text = "", shown = true }, fontStringMT) end
 
+    local frames = {}
     _G.CreateFrame = function(frameType, name, parent)
-      return setmetatable({
+      local frame = setmetatable({
         _type = frameType,
         _name = name,
         parent = parent,
         shown = true,
         scripts = {},
       }, frameMT)
+      frames[#frames + 1] = frame
+      return frame
     end
 
     -- Timer driver: advance the clock in fixed steps and fire due callbacks.
@@ -191,7 +209,52 @@ try {
       assert(chunk, err)
       return chunk
     end
+    local function embed(name)
+      local private = {}
+      loadSource(embedSource, "bars.lua")(name, private)
+      loadSource(adapterSource, "timers-standalone.lua")(name, private)
+      assert(private._timerBars == nil)
+      return assert(private.RGXTimers)
+    end
+    local function advance(dt)
+      clock = clock + dt
+      for _, frame in ipairs(frames) do
+        if frame.scripts.OnUpdate then frame.scripts.OnUpdate(frame, dt) end
+      end
+    end
+    _G.RGX, _G.RGXFramework = nil, nil
+    local first = embed("Standalone")
+    assert(_G.RGXTimers == nil)
+    local done = 0
+    local a = first:New():SetDuration(1):SetOnComplete(function() done = done + 1 end)
+    assert(a:Start())
+    advance(0.5)
+    assert(a:GetValue() == 0.5)
+    -- An older installed bundle may own an incompatible global.
+    local legacy = { version = "legacy" }
+    _G.RGXTimers = legacy
+    local other = embed("SecondConsumer")
+    assert(_G.RGXTimers == legacy and other ~= first)
+    assert(other:CancelAll() == 0 and a:IsRunning())
+    advance(0.5)
+    assert(done == 1 and not a:IsRunning())
+    local count = #frames
+    assert(a:Start() and #frames == count, "reuse the idle driver")
+    assert(first:CancelAll() == 1)
+    for _, frame in ipairs(frames) do assert(not frame.scripts.OnUpdate) end
+
+    _G.RGXTimers, _G.RGX, _G.RGXFramework = nil, RGX, RGX
+    loadSource(barsSource, "libraries/timers/bars.lua")("RGX-Framework", RGX)
     loadSource(timersSource, "libraries/timers/timers.lua")("RGX-Framework", RGX)
+    local bundled = assert(RGX.modules.timers)
+    local last = embed("AfterBundle")
+    assert(_G.RGXTimers == bundled and bundled ~= first and bundled ~= last)
+    local b = bundled:New():SetDuration(1)
+    assert(b:Start() and a:Start())
+    assert(first:CancelAll() == 1 and b:IsRunning())
+    assert(bundled:CancelAll() == 1 and __rgxTimersActiveCount() == 0)
+    __rgxTimersReset()
+    print("PASS standalone, legacy global, both load orders and independent cancellation")
     loadSource(testSource, "tools/ci/timers-runtime-test.lua")("RGX-Framework", RGX)
   `);
 
@@ -201,4 +264,5 @@ try {
   }
 } finally {
   lua.global.close();
+  rmSync(directory, { recursive: true, force: true });
 }

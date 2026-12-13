@@ -8,7 +8,7 @@ guide timers keep their existing call sites.
 - **Module:** `RGX:GetTimers()` (also `RGX:GetModule("timers")`)
 - **Global:** `RGXTimers`
 - **Category:** library (all flavors)
-- **Runtime:** `libraries/timers/timers.lua`
+- **Runtime:** `libraries/timers/bars.lua` (bar implementation), `libraries/timers/timers.lua` (framework adapter)
 - **Harness:** `tools/ci/timers-runtime-check.mjs`
 
 ---
@@ -18,6 +18,20 @@ guide timers keep their existing call sites.
 ```lua
 local Timers = RGX:GetTimers()
 ```
+
+### Standalone embedding experiment (#171)
+
+From the source checkout run `node tools/ci/timers-prototype.mjs`. Copy
+`artifacts/Timers/` into a test addon's folder and load `Timers/Timers.xml`
+before the consumer's Lua. The generated manifest orders the shared bar
+implementation before its standalone scheduler. In the consumer use
+`local _, addon = ...` and `local Timers = addon.RGXTimers`.
+
+This prototype is a private embed, not a published dependency. Different
+addons can embed different revisions; each owns its bars and cancellation.
+Embed once per addon. Only the full framework publishes the global and
+uses the framework scheduler and diagnostics. The prototype reuses idle
+driver frames and detaches their update scripts when stopped.
 
 ## Creating and running a bar
 
