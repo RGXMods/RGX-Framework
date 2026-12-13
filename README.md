@@ -131,6 +131,19 @@ Core-only APIs (events, timers, hooks, slash commands) are available immediately
 
 ---
 
+## Interoperability
+
+RGX-Framework runs without third-party libraries.
+
+| Integration | What works |
+|---|---|
+| `RGXDataBroker` | Native registry. Use `RGX:GetDataBroker()` to publish or observe RGX data objects. |
+| LibSharedMedia-3.0 | Optional, read-only sound discovery. When available through LibStub, RGX reads `HashTable("sound")` and, if supported, listens for `LibSharedMedia_Registered` to rescan after sound registrations. RGX does not publish sounds back to that library. |
+| LibDataBroker-1.1 (LDB) | No automatic exchange of data objects. External LDB displays cannot discover objects through the RGX registry. |
+| LibDBIcon | No built-in bridge. Use RGX's native minimap buttons. |
+
+A separate LDB compatibility adapter is planned. It is not included in the framework.
+
 ## Module Reference
 
 | Module | Global | `RGX:Get*()` | Status |

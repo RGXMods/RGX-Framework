@@ -141,6 +141,9 @@ for (const [path, source] of Object.entries(surfaceText)) {
 }
 
 const readme = surfaceText["README.md"];
+for (const integration of ["RGXDataBroker", "LibSharedMedia-3.0", "HashTable", "LibSharedMedia_Registered", "LibDataBroker-1.1", "LibDBIcon"]) {
+  if (!readme.includes(integration)) failures.push(`README.md: missing interoperability detail: ${integration}`);
+}
 if (!/\n\s*every\s*=\s*\{/.test(readme)) failures.push("README.md: primary example is missing shipped declarative every form");
 for (const path of ["README.md", "docs/HOME.md", "docs/curse_description.html", "docs/SUPER-SIMPLE.md"]) {
   if (!surfaceText[path].includes("SavedVariables: MyAddonDB")) failures.push(`${path}: persisted DB example is missing SavedVariables: MyAddonDB`);
