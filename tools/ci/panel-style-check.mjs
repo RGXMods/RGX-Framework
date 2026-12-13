@@ -112,6 +112,39 @@ try {
     local _, c = build({})
     check(c.content == "framework", "default: content is built in the current style (" .. tostring(c.content) .. ")")
 
+    local attempts = 0
+    local retry = UI:CreateOptionsPanel({ addonName = "Retry", tabs = {
+      { text = "Retry", content = function()
+        attempts = attempts + 1
+        if attempts == 2 then error("expected rebuild failure") end
+      end },
+    } })
+    retry:SelectTab(1)
+    retry:InvalidateAllTabs()
+    local priorErrors = #errors
+    retry:SelectTab(1)
+    check(attempts == 2, "a failed rebuild must not retry synchronously")
+    if #errors == priorErrors + 1 and errors[#errors]:find("expected rebuild failure", 1, true) then
+      table.remove(errors)
+    else
+      check(false, "the failed rebuild should report its error once")
+    end
+    retry:SelectTab(1)
+    retry:SelectTab(1)
+    check(attempts == 3, "the next selection retries once and caches the successful build")
+
+    local live = build({ addonName = "LiveStyle", hideTabRow = false })
+    local original = live.tabs[1]
+    D:WithStyle("materialround", function()
+      live:Retheme()
+      local rounded = live.tabs[1]
+      check(rounded ~= original, "first style switch must replace the original button")
+      live:Retheme()
+      check(live.tabs[1] == rounded, "same style reuses its button")
+    end)
+    live:Retheme()
+    check(live.tabs[1] == original, "returning to the initial style restores its button")
+
     local iconPanel = build({ title = "Example", sidebarTitle = "Short label", icon = "TestIcon" })
     check(iconPanel.settingsCategoryName == "|TTestIcon:16:16:0:-6|t Short label",
       "Settings category icon uses the category label's baseline offset")

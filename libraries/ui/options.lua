@@ -1241,6 +1241,7 @@ local function CreateOptionsPanel(UI, opts)
     if hideTabRow then tabBg:Hide() end
 
     -- ── Build tabs and content frames ─────────────────────────────────────────
+    panel._tabStyleKey = panel.style or "default"
     for i, tabInfo in ipairs(tabs) do
         local row = math.ceil(i / maxPerRow)
         local col = ((i - 1) % maxPerRow) + 1
@@ -1443,9 +1444,8 @@ end
                                         RGX:Debug(string.format("[RGXOptions] %s tab built in %.0fms", tostring(tabInfo.text), spent))
                                     end
                                 end
-                                if ok then
-                                    content._built = true
-                                else
+                                content._built = ok
+                                if not ok then
                                     RGX:Error("[RGXOptions] " .. tostring(tabInfo.text) .. " tab build failed: " .. tostring(err))
                                     ClearContent(content)
                                 end
@@ -1778,7 +1778,7 @@ end
         tabArea:SetHeight(rowHidden and 1 or GetTabContainerHeight(GetRowCount(panel.tabs, maxPerRow)))
         if rowHidden then tabBg:Hide() else tabBg:Show() end
         local styleKey = (D and type(D.GetStyleId) == "function" and D:GetStyleId()) or "default"
-        local oldKey = panel._tabStyleKey or styleKey
+        local oldKey = panel._tabStyleKey
         panel._tabPool[oldKey] = panel._tabPool[oldKey] or {}
         for i, old in ipairs(panel.tabs) do panel._tabPool[oldKey][i] = old end
         local pool = panel._tabPool[styleKey] or {}

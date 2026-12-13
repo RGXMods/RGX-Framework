@@ -7,6 +7,8 @@
 - Return `false` for empty flat and profile write paths without changing settings.
 - Resume migrations from numeric string versions and report invalid checkpoints without replaying changes.
 - Recover malformed profile, character and global stores on creation and adoption without resetting valid profiles.
+- Retry a failed options tab rebuild the next time the tab is selected.
+- Use the correct tab buttons on the first style change and reuse the originals when switching back.
 
 ## Current Release
 
