@@ -8,7 +8,7 @@
     "lua-check": "node lua-syntax-check.mjs ../..",
     "sharedmedia-check": "node sharedmedia-runtime-check.mjs",
     "sharedmedia-scan-check": "node sharedmedia-scan-runtime-check.mjs",
-    "gitlab-ci-check": "node gitlab-pipeline-check.mjs",
+    "gitlab-ci-check": "node gitlab-pipeline-check.mjs && node release-changelog-check.mjs ../../.github/workflows/release.yml",
     "module-gating-check": "node module-gating-check.mjs",
     "event-bucketing-check": "node event-bucketing-check.mjs",
     "colorpicker-check": "node colorpicker-runtime-check.mjs",
@@ -35,7 +35,8 @@
     "contract-toc-check": "node contract-toc-check.mjs",
     "triggers-runtime-check": "node triggers-runtime-check.mjs",
     "dropdown-preview-check": "node dropdown-preview-runtime-check.mjs",
-    "skills-check": "node skills-check.mjs ../../skills"
+    "skills-check": "node skills-check.mjs ../../skills",
+    "release-changelog-check": "node release-changelog-check.mjs ../../.github/workflows/release.yml"
   },
   "engines": {
     "node": ">=18"

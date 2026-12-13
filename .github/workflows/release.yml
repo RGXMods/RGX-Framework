@@ -158,7 +158,7 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
-          bullet_lines="$(echo "$changelog_content" | grep -E '^[-*]|^\*\*' | head -20 | sed 's/^\*\*[^*]*\*\*[[:space:]]*//' )"
+          bullet_lines="$(printf '%s\n' "$changelog_content" | { grep -E '^[-*]|^\*\*' || true; } | head -20 | sed 's/^\*\*[^*]*\*\*[[:space:]]*//' )"
           if ((${#bullet_lines} > 980)); then
             bullet_lines="${bullet_lines:0:977}..."
           fi
