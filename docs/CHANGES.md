@@ -1,6 +1,8 @@
 # Changes
 
-## December review branch (not in v2.26.0)
+## Current Release
+
+### [v2.27.0](changelogs/2.27.0.md) - 2026-12-13
 
 - Split the timer bar implementation from framework registration for a [private embedding prototype](TIMERS.md#standalone-embedding-experiment-171). The full bundle retains `RGXTimers`.
 - Notify DataBroker observers when an existing object is registered with new attributes.
@@ -9,8 +11,6 @@
 - Recover malformed profile, character and global stores on creation and adoption without resetting valid profiles.
 - Retry a failed options tab rebuild the next time the tab is selected.
 - Use the correct tab buttons on the first style change and reuse the originals when switching back.
-
-## Current Release
 
 ### [v2.26.0](changelogs/2.26.0.md) - 2026-12-12
 

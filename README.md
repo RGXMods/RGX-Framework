@@ -1,7 +1,7 @@
 # RGX-Framework
 
 
-The `v2.26.0` release aligns Settings AddOns sidebar icons, adds configurable header actions, and makes shared dialogs inherit the opening addon's theme. See the [release notes](docs/changelogs/2.26.0.md).
+`v2.27.0` recovers malformed profile stores, retries failed options tabs, and keeps DataBroker displays up to date when a source registers again. See the [release notes](docs/changelogs/2.27.0.md).
 
 **One dependency. Everything your addon suite needs.**
 
@@ -14,7 +14,7 @@ system. It is not a player-facing addon; it loads silently and exposes an API.
 ---
 
 ## Quick Start
-**Latest published release:** [`v2.26.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.26.0)
+**Latest published release:** [`v2.27.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.27.0)
 
 **1. Declare the dependency:**
 
