@@ -315,9 +315,9 @@ Callback signature: `function(self, ...) end`. It runs after the original with t
 | `RGX:DB(name, defaults)` | Simple (non-profile) SavedVariables table with deep-merged defaults |
 | `RGX:GetDB()` | The framework's own `RGXFrameworkDB` reference |
 | `RGX:DBGet(db, path, fallback)` / `RGX:DBSet(db, path, value)` | Dotted-path get/set (`"a.b.c"`) |
-| `RGX:MigrateDB(db, name, currentVersion, migrations)` | Ordered version-based migrations |
+| `RGX:MigrateDB(db, name, currentVersion, migrations)` | Ordered version-based migrations. Each step runs against a detached copy; a failing step leaves no partial writes and completed steps stay durable. |
 | `RGX:SerializeTable(t)` / `RGX:DeserializeTable(str)` | Table ↔ string for import/export |
-| `RGX:ShowExportDialog(title, data)` / `RGX:ShowImportDialog(title, onImport)` | Copy-paste dialogs |
+| `RGX:ShowExportDialog(title, data)` / `RGX:ShowImportDialog(title, onImport)` | Copy-paste dialogs. Default titles and buttons resolve through the locale registry. |
 
 The proxy returned by `NewDatabase` carries profile CRUD (verified against `core/systems/database.lua`):
 
@@ -1191,6 +1191,14 @@ SM:List(mediaType, filter) / SM:ListPacks(mediaType)
 SM:Scan(includeGeneric)                         -- re-run the scan; includeGeneric = true crawls installed addons for sound files
 SM:QueueScan(delay, includeGeneric)             -- deduped delayed scan
 SM:ExcludeFolder(addonFolderName)               -- don't bridge sounds from this AddOn folder (see below)
+SM:RegisterProvider(addonNameOrTable)           -- opt in to a foreign addon's export helpers (see below)
+```
+
+**`SM:RegisterProvider(nameOrTable)`** — scans read installed addons' exported data automatically, but calling another addon's functions is opt-in. A provider that ships a lazy `ScanSoundFiles()` initializer, or a `List("aura")` / `AuraSound(key)` catalog pair, is discovered only after the consumer registers it. Pass the AddOn folder name (resolved on each scan) or the public table itself. Register once during init, before the scan that should see the provider; registration is idempotent and survives rescans.
+
+```lua
+local SM = RGX:GetSharedMedia()
+SM:RegisterProvider("OtherSoundPack")   -- now its ScanSoundFiles / List+AuraSound exports are used
 ```
 
 **`SM:ExcludeFolder(name)`** — a consumer that registers its own bundled/user sounds directly should exclude its AddOn folder so the generic addon-global scan does not re-discover and duplicate those paths as bridge entries. Call it before the generic scan runs (e.g. in `OnReady` or module init). The framework's own folder is always excluded.
@@ -1210,7 +1218,7 @@ end)
 
 ### Coverage and boundaries
 
-**Since v2.22.0: generic sound-provider discovery.** Every scan includes bounded loaded-addon-root discovery and reads an already-installed external media registry through its public `HashTable("sound")` export. RGX does not embed or require that library, publish a replacement global, or enumerate files from the filesystem. Exported full audio paths are used as supplied, never synthesized from relative filenames. A public `ScanSoundFiles()` initializer can populate a provider's lazy `soundFiles` export. Public catalog providers exposing `List("aura")` and `AuraSound(key)` can supply resolved `soundFileName` / `soundFileID` records without exposing their private catalogs. No pack-name allowlist is used. Pooled numeric assets whose source addon is unknown are grouped as `External Media`, not attributed to a guessed pack.
+**Since v2.22.0: generic sound-provider discovery.** Every scan includes bounded loaded-addon-root discovery and reads an already-installed external media registry through its public `HashTable("sound")` export. RGX does not embed or require that library, publish a replacement global, or enumerate files from the filesystem. Exported full audio paths are used as supplied, never synthesized from relative filenames. A public `ScanSoundFiles()` initializer can populate a provider's lazy `soundFiles` export, and public catalog providers exposing `List("aura")` and `AuraSound(key)` can supply resolved `soundFileName` / `soundFileID` records without exposing their private catalogs; both are called only for a provider registered with `SM:RegisterProvider`. No pack-name allowlist is used. Pooled numeric assets whose source addon is unknown are grouped as `External Media`, not attributed to a guessed pack.
 
 Sound registrations and `entry.path` / `GetPath("sound", id)` also accept positive integer FileDataIDs, preserved as numbers for playback. Other media types remain string-based. Numeric IDs are not sound-kit IDs or pretend filenames.
 

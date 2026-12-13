@@ -312,6 +312,30 @@ scenario("light scan discovers arbitrary loaded addon roots and preserves export
   assert(#sm:List("sound") == 0, "disabled/unloaded roots are not providers")
 end)
 
+scenario("foreign export helpers run only for explicitly registered providers", function()
+  local sm, env, addons, loaded = providerFixture()
+  addons[1], loaded.Slate = "Slate", true
+  local calls = 0
+  env.Slate = {
+    media = { "Interface\\AddOns\\Slate\\plain.wav" },
+    soundFiles = {},
+    ScanSoundFiles = function(self)
+      calls = calls + 1
+      self.soundFiles[1] = { name = "Helper label", path = "Interface\\AddOns\\Slate\\helper.wav" }
+    end,
+    List = function() calls = calls + 1; return {} end,
+    AuraSound = function() calls = calls + 1; return {} end,
+  }
+  sm:Scan(false)
+  assert(calls == 0, "an unregistered addon's export helpers must not be called")
+  assert(sm:Find("sound", "plain"), "data-only discovery stays automatic")
+  assert(sm:RegisterProvider("Slate"), "a provider name opts in to its export helpers")
+  sm:Scan(false)
+  assert(calls > 0 and sm:Find("sound", "Helper label"), "a registered provider's export is discovered")
+  assert(not sm:RegisterProvider(""), "an empty provider name is refused")
+  assert(not sm:RegisterProvider(42), "a non-table, non-string provider is refused")
+end)
+
 scenario("public catalog resolver uses real full assets, never guessed relative paths", function()
   local sm, env, addons, loaded = providerFixture()
   addons[1], loaded.Cobalt = { name = "Cobalt" }, true
@@ -329,6 +353,7 @@ scenario("public catalog resolver uses real full assets, never guessed relative 
       return { soundFileName = "relative.wav" }
     end,
   }
+  assert(sm:RegisterProvider("Cobalt"), "explicit providers opt in to foreign helper calls")
   sm:Scan(false)
   assert(#sm:List("sound") == 2)
   assert(sm:Find("sound", "Catalog One").path == resolved)
@@ -398,6 +423,7 @@ scenario("malformed provider exports fail independently and sound IDs stay typed
     List = function() error("bad export") end, AuraSound = function() error("bad resolver") end,
     media = { "Interface\\AddOns\\Quartz\\still-found.wav" },
   }
+  assert(sm:RegisterProvider(env.Quartz), "a provider table may be registered before a scan")
   sm:Scan(false)
   assert(#sm:List("sound") == 1, "one provider failure must not abort discovery")
   for _, bad in ipairs({ 0, -1, 1.5, math.huge }) do
@@ -432,6 +458,7 @@ scenario("provider budgets include failing resolvers and entries within a single
     List = function() return records end,
     AuraSound = function() calls = calls + 1; error("unavailable") end,
   }
+  assert(sm:RegisterProvider("Pearl"))
   sm:Scan(false)
   assert(calls == 3000, "invalid resolver attempts must consume the same finite budget")
   local visits = 0
@@ -467,6 +494,7 @@ scenario("lazy public soundFiles exports initialize without guessing private fil
       if #self.soundFiles == 0 then self.soundFiles[1] = { name = "Lazy exported label", path = exportedPath } end
     end,
   }
+  assert(sm:RegisterProvider("Agate"))
   sm:Scan(false)
   local entry = sm:Find("sound", "Lazy exported label")
   assert(entry and entry.path == exportedPath and entry.packName == "Agate")
@@ -486,6 +514,7 @@ scenario("unrelated roots cannot starve public catalogs or overwrite their label
     List = function() return { { key = "one", label = "Declared name" } } end,
     AuraSound = function() return { soundFileName = path } end,
   }
+  assert(sm:RegisterProvider("Garnet"))
   sm:Scan(false)
   sm:Scan(true)
   sm:Scan(false)

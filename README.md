@@ -138,7 +138,7 @@ RGX-Framework runs without third-party libraries.
 | Integration | What works |
 |---|---|
 | `RGXDataBroker` | Native registry. Use `RGX:GetDataBroker()` to publish or observe RGX data objects. |
-| LibSharedMedia-3.0 | Optional, read-only sound discovery. When available through LibStub, RGX reads `HashTable("sound")` and, if supported, listens for `LibSharedMedia_Registered` to rescan after sound registrations. RGX does not publish sounds back to that library. |
+| LibSharedMedia-3.0 | Optional, read-only sound discovery. When available through LibStub, RGX reads `HashTable("sound")` and, if supported, listens for `LibSharedMedia_Registered` to rescan after sound registrations. RGX does not publish sounds back to that library. An addon that exposes a lazy `ScanSoundFiles()` export or a `List("aura")`/`AuraSound(key)` catalog must opt in with `RGXSharedMedia:RegisterProvider(name)` before a scan calls those helpers; reading an addon's exported data tables stays automatic. |
 | LibDataBroker-1.1 (LDB) | Optional two-way bridge. When the real library is already installed through LibStub, every RGX data object is mirrored into LDB and every LDB data object becomes readable through the RGX registry. Attribute writes stay live in both directions, and a name owned by both registries before activation is left untouched and logged once. RGX never publishes a fake `LibDataBroker-1.1` ID and never vendors the library. |
 | LibDBIcon | Optional one-call migration. `RGX:GetMinimap():CreateFromDataObject(name, object, db)` accepts a LibDBIcon data object and its saved table, keeping `minimapPos`, `hide`, `lock`, `OnClick`, `OnTooltipShow` and live `icon` changes. Existing RGX minimap buttons are unchanged. |
 

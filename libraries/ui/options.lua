@@ -133,10 +133,16 @@ local function StyleChromeBoxInner(frame, D, colorKey, borderKey, fillOnly)
     if fillOnly and UsesShapedChrome(D) and type(D.UsesClientArt) == "function" and D:UsesClientArt() then
         -- The game's frames: the settings window already frames the page (the outer frame), so the outer box
         -- is a plain fill; the header and the tab content area are inner (inset) frames, the cards sit inside.
+        -- The fill is reused across restyles: one texture per frame, recoloured in place.
+        local fill = frame._rgxClientFill
+        if not fill then
+            fill = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+            fill:SetAllPoints(frame)
+            frame._rgxClientFill = fill
+        end
         local r, g, b = D:Unpack(colorKey)
-        local fill = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
-        fill:SetAllPoints(frame)
         fill:SetColorTexture(r, g, b, 0.95)
+        fill:Show()
         frame._rgxShapedChrome = true
         return
     end
@@ -148,6 +154,7 @@ local function StyleChromeBoxInner(frame, D, colorKey, borderKey, fillOnly)
     end
     -- Route square chrome through the same pixel-snapped backdrop path as shaped panels and buttons, so a
     -- card at a fractional position cannot lose an edge between physical pixels (#74).
+    if type(D.HidePanelChrome) == "function" then D:HidePanelChrome(frame) end
     if type(D.SetPixelBackdrop) == "function" then
         D:SetPixelBackdrop(frame, SQUARE_BOX)
     else
@@ -182,6 +189,7 @@ local function ClearChrome(frame)
         if obj.Hide then obj:Hide() end
     end
     frame._rgxChromeSet = nil
+    if frame._rgxClientFill then frame._rgxClientFill:Hide() end
     if frame.SetBackdrop and frame.backdropInfo then frame:SetBackdrop(nil) end
     frame._panelBorder, frame._panelFill, frame._panelLine, frame._blizzardFrame = nil, nil, nil, nil
     frame._rgxShapedChrome = nil
@@ -1845,7 +1853,12 @@ end
 
     if opts.registerInSettings == false then
         panel._category = panel
-    elseif Settings and Settings.RegisterCanvasLayoutCategory then
+    elseif type(Settings) == "table"
+        and type(Settings.RegisterCanvasLayoutCategory) == "function"
+        and type(Settings.RegisterAddOnCategory) == "function" then
+        -- Both calls are required: registering a canvas without its category
+        -- leaves the panel unreachable, so a partial Settings API falls back
+        -- to the legacy registration path below instead.
         local cat = Settings.RegisterCanvasLayoutCategory(panel, panel.settingsCategoryName)
         Settings.RegisterAddOnCategory(cat)
         panel._category = cat

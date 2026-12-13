@@ -518,6 +518,46 @@ await scenario("migration failures keep completed steps durable", `
   assert(db._dbVersion == 3, "all steps must complete")
   assert(runs[1] == 1 and runs[2] == 3 and runs[3] == 1, "completed steps must never re-run, got " .. table.concat(runs, ","))
 `);
+await scenario("a failing migration step leaves no partial writes", `
+  local db = { untouched = "keep", notes = { keep = true } }
+  local root = db
+  local migrations = {
+    [1] = function(d) d.alpha = true end,
+    [2] = function(d) d.beta = true; d.notes.partial = true; error("expected failure") end,
+    [3] = function(d) d.omega = true end,
+  }
+  RGX:MigrateDB(db, "PartialDB", 3, migrations)
+  assert(db._dbVersion == 1, "completed step must persist, got " .. tostring(db._dbVersion))
+  assert(db.alpha == true and db.untouched == "keep" and db.notes.keep == true)
+  assert(db.beta == nil and db.notes.partial == nil, "a failing step must not leave partial writes behind")
+  assert(root == db, "the root table must keep its identity")
+  migrations[2] = function(d) d.beta = true end
+  RGX:MigrateDB(db, "PartialDB", 3, migrations)
+  assert(db._dbVersion == 3 and db.beta == true and db.omega == true, "retry must finish the remaining steps")
+  assert(db.notes.partial == nil, "an earlier partial write must never reappear")
+  assert(root == db and db.untouched == "keep" and db.notes.keep == true)
+`);
+await scenario("import and export dialogs use the locale registry", `
+  RGX.GetModule = function(_, name)
+    if name ~= "locale" then return nil end
+    return { L = {
+      DB_EXPORT_TITLE = "LOCAL export title",
+      DB_EXPORT_DEFAULT_TITLE = "LOCAL export default",
+      DB_IMPORT_TITLE = "LOCAL import title",
+      DB_IMPORT_DEFAULT_TITLE = "LOCAL import default",
+      DB_IMPORT_BUTTON = "LOCAL import button",
+    } }
+  end
+  local shown
+  StaticPopupDialogs = {}
+  StaticPopup_Show = function(key) shown = StaticPopupDialogs[key] end
+  local db = RGX:NewDatabase("LocaleDB", { enabled = true })
+  db:ShowExportDialog()
+  assert(shown and shown.text == "LOCAL export title", "export dialog title is not localized: " .. tostring(shown and shown.text))
+  db:ShowImportDialog()
+  assert(shown and shown.text == "LOCAL import title", "import dialog title is not localized: " .. tostring(shown and shown.text))
+  assert(shown.button1 == "LOCAL import button", "import button is not localized: " .. tostring(shown.button1))
+`);
 await scenario("profile API refuses destructive operations", `
   local db = RGX:NewDatabase("GuardDB", { enabled = true })
   assert(db:CreateProfile("Work"))

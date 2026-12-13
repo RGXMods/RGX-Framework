@@ -972,6 +972,12 @@
           "params": []
         },
         {
+          "name": "HidePanelChrome",
+          "params": [
+            "frame"
+          ]
+        },
+        {
           "name": "IsRoundedControls",
           "params": []
         },
@@ -2457,6 +2463,12 @@
             "mediaType",
             "packName",
             "entries"
+          ]
+        },
+        {
+          "name": "RegisterProvider",
+          "params": [
+            "provider"
           ]
         },
         {

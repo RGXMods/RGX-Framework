@@ -19,6 +19,7 @@ try {
     local errors = {}
     local function noop() end
     local widget
+    local liveWidgets = setmetatable({}, { __mode = "k" }) -- B5 allocation measurement
     local mt = {}
     mt.__index = function(t, k)
       if k == "GetWidth" then return function(self) return rawget(self, "w") or 400 end end
@@ -46,7 +47,7 @@ try {
       if type(k) == "string" and k:match("^%u") then return noop end
       return nil
     end
-    widget = function(parent) return setmetatable({ parent = parent }, mt) end
+    widget = function(parent) local w = setmetatable({ parent = parent }, mt) liveWidgets[w] = true return w end
     function CreateFrame(kind, name, parent) return widget(parent) end
     UIParent = widget(); GameTooltip = widget(); Settings = nil
     function InCombatLockdown() return false end
@@ -144,6 +145,42 @@ try {
     end)
     live:Retheme()
     check(live.tabs[1] == original, "returning to the initial style restores its button")
+
+    -- A partial Settings API must not create a canvas: both registration
+    -- functions are required, so the legacy path stays reachable.
+    local legacy, registered, canvases = nil, nil, 0
+    local category = { ID = 42 }
+    InterfaceOptions_AddCategory = function(p) legacy = p end
+    Settings = { RegisterCanvasLayoutCategory = function()
+      canvases = canvases + 1
+      return category
+    end }
+    local partial = build({ addonName = "PartialSettings" })
+    check(legacy == partial and canvases == 0, "partial Settings must fall back before creating a canvas")
+    Settings.RegisterAddOnCategory = function(cat) registered = cat end
+    local modern = build({ addonName = "ModernSettings" })
+    check(registered == category and canvases == 1 and modern._categoryID == 42 and legacy == partial,
+      "both registration methods suffice without OpenToCategory")
+    Settings, InterfaceOptions_AddCategory = nil, nil
+
+    -- B5 measurement: repeated rethemes must not accumulate detached widgets.
+    -- Warm both styles first so each style's tab pool already exists.
+    local measured = build({ addonName = "RethemeLeak", hideTabRow = false })
+    D:WithStyle("materialround", function() measured:Retheme() end)
+    measured:Retheme()
+    collectgarbage("collect")
+    local function liveCount()
+      local n = 0
+      for _ in pairs(liveWidgets) do n = n + 1 end
+      return n
+    end
+    local before = liveCount()
+    for i = 1, 25 do
+      D:WithStyle(i % 2 == 0 and "materialround" or "framework", function() measured:Retheme() end)
+    end
+    collectgarbage("collect")
+    local after = liveCount()
+    check(after <= before, "repeated rethemes must not accumulate live widgets (" .. before .. " -> " .. after .. ")")
 
     local iconPanel = build({ title = "Example", sidebarTitle = "Short label", icon = "TestIcon" })
     check(iconPanel.settingsCategoryName == "|TTestIcon:16:16:0:-6|t Short label",

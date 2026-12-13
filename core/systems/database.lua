@@ -76,6 +76,29 @@ local function GetPath(tbl, path, fallback)
     return node
 end
 
+-- Deep copy with a cycle guard, used to run a migration step away from the
+-- caller's saved table.
+local function DetachedCopy(value, seen)
+    if type(value) ~= "table" then return value end
+    seen = seen or {}
+    if seen[value] then return seen[value] end
+    local copy = {}
+    seen[value] = copy
+    for key, entry in pairs(value) do
+        copy[DetachedCopy(key, seen)] = DetachedCopy(entry, seen)
+    end
+    return setmetatable(copy, getmetatable(value))
+end
+
+-- Move a completed step's contents back into the caller's root table. The root
+-- object is never replaced, so references the caller already holds stay valid.
+local function CommitContents(target, source)
+    for key in pairs(target) do target[key] = nil end
+    for key, value in pairs(source) do
+        target[key] = value == source and target or value
+    end
+end
+
 -- Write a nested key in a table. Creates intermediate tables as needed.
 local function SetPath(tbl, path, value)
     if not path then return false end
@@ -142,16 +165,24 @@ function RGX:MigrateDB(db, name, currentVersion, migrations)
     end
     if stored >= currentVersion then return end
     for v = stored + 1, currentVersion do
-        if type(migrations[v]) == "function" then
-            local ok, err = pcall(migrations[v], db)
+        local step = migrations[v]
+        if type(step) == "function" then
+            -- Run the step against a detached copy. A step that fails partway
+            -- through would otherwise leave half of its writes in the saved
+            -- table, and those writes would be visible after the retry.
+            local working = DetachedCopy(db)
+            local ok, err = pcall(step, working)
             if not ok then
-                -- Each completed step already persisted above; a failing step
+                -- Each completed step was committed above; a failing step
                 -- must not re-run earlier migrations on the next login.
                 self:Error(string.format("DB migration %s v%d failed: %s", name, v, tostring(err)))
                 return
             end
+            working._dbVersion = v
+            CommitContents(db, working)
+        else
+            db._dbVersion = v
         end
-        db._dbVersion = v
     end
 end
 
@@ -319,11 +350,19 @@ local function PopupEditBox(popup)
     return nil
 end
 
+-- Resolve a framework-owned string at call time. The locale library loads
+-- after this file, so the lookup cannot be cached at load.
+local function LocaleString(key, fallback)
+    local locale = RGX.GetModule and RGX:GetModule("locale")
+    local value = locale and type(locale.L) == "table" and locale.L[key]
+    return value or fallback
+end
+
 function RGX:ShowExportDialog(title, data)
     if type(StaticPopupDialogs) ~= "table" or type(StaticPopup_Show) ~= "function" then return end
     StaticPopupDialogs["RGX_EXPORT"] = {
-        text = title or "Copy this data:",
-        button1 = "Close",
+        text = title or LocaleString("DB_EXPORT_DEFAULT_TITLE", "Copy this data:"),
+        button1 = _G.CLOSE or "Close",
         hasEditBox = true,
         editBoxWidth = 350,
         OnShow = function(self)
@@ -344,9 +383,9 @@ function RGX:ShowImportDialog(title, onImport)
     if type(onImport) ~= "function" then return end
     if type(StaticPopupDialogs) ~= "table" or type(StaticPopup_Show) ~= "function" then return end
     StaticPopupDialogs["RGX_IMPORT"] = {
-        text = title or "Paste data to import:",
-        button1 = "Import",
-        button2 = "Cancel",
+        text = title or LocaleString("DB_IMPORT_DEFAULT_TITLE", "Paste data to import:"),
+        button1 = LocaleString("DB_IMPORT_BUTTON", "Import"),
+        button2 = _G.CANCEL or "Cancel",
         hasEditBox = true,
         editBoxWidth = 350,
         OnAccept = function(self)
@@ -766,11 +805,11 @@ end
 
 function DB:ShowExportDialog(name)
     local data = self:SerializeProfile(name)
-    RGX:ShowExportDialog("Copy profile data:", data)
+    RGX:ShowExportDialog(LocaleString("DB_EXPORT_TITLE", "Copy profile data:"), data)
 end
 
 function DB:ShowImportDialog()
-    RGX:ShowImportDialog("Paste profile data:", function(str)
+    RGX:ShowImportDialog(LocaleString("DB_IMPORT_TITLE", "Paste profile data:"), function(str)
         local profile = self:DeserializeProfile(str)
         -- Only a profile table is stored: anything else would become the active profile and break every later login.
         if type(profile) == "table" then
