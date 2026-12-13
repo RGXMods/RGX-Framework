@@ -2,8 +2,8 @@
 // Targeted rule/needs regression for the shared include, not a general GitLab
 // evaluator. Real MR pipeline creation remains the integration acceptance gate.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -80,6 +80,65 @@ assert(mirrorScript.includes("is already published on GitHub; leaving it untouch
 const forcedMirrorLines = mirrorScript.split("\n").filter((line) => line.includes("$force"));
 assert(forcedMirrorLines.length === 2 && forcedMirrorLines.every((line) => line.includes("refs/tags/")),
   "mirror may force only a tag push, never a branch");
+
+// Exercise the job's shell and real Git transport. Only the release API is simulated.
+const sandbox = mkdtempSync(join(tmpdir(), "rgx-mirror-"));
+try {
+  const target = join(sandbox, "remote.git");
+  const ref = "refs/tags/v1";
+  const git = (...args) => execFileSync("git", args, {
+    cwd: sandbox, encoding: "utf8", stdio: "pipe",
+  }).trim();
+  git("init", "-q");
+  git("init", "--bare", target);
+  git("config", "user.name", "Mirror fixture");
+  git("config", "user.email", "fixture@example.invalid");
+  git("commit", "--allow-empty", "-m", "old");
+  git("tag", "-a", "v1", "-m", "old");
+  const old = git("rev-parse", ref);
+  git("push", target, `${ref}:refs/tags/backup`, "HEAD:refs/heads/main");
+  const main = git("-C", target, "rev-parse", "refs/heads/main");
+  git("commit", "--allow-empty", "-m", "new");
+  git("tag", "-f", "v1");
+  const next = git("rev-parse", ref);
+  const mock = join(sandbox, "github.cjs");
+  writeFileSync(mock, `
+    global.fetch = async url => {
+      if (url !== 'https://api.github.com/repos/test/example/releases/tags/v1') throw Error(url);
+      if (process.env.RACE) require('node:child_process').execFileSync('git',
+        ['-C', process.env.MIRROR_URL, 'update-ref', 'refs/tags/v1', 'refs/heads/main']);
+      if (!process.env.HTTP) throw Error('offline');
+      return {status: Number(process.env.HTTP)};
+    };
+  `);
+  const run = (http, expected, overrides = {}) => {
+    const result = spawnSync("sh", ["-ec", config["mirror:github"].script.at(-1)], {
+      cwd: sandbox, encoding: "utf8",
+      env: { PATH: process.env.PATH, MIRROR_URL: target, GIT_ALLOW_PROTOCOL: "file",
+        CI_COMMIT_TAG: "v1", CI_COMMIT_REF_PROTECTED: "true", MIRROR_RETAG_OID: old,
+        GITHUB_MIRROR_REPOSITORY: "test/example", NODE_OPTIONS: `--require=${mock}`,
+        HTTP: http, ...overrides },
+    });
+    assert.equal(result.status, expected, `${http}: ${result.stdout} ${result.stderr}`);
+    assert.equal(git("-C", target, "rev-parse", "refs/heads/main"), main);
+    assert.equal(git("-C", target, "rev-parse", "refs/tags/backup"), old);
+    return git("-C", target, "rev-parse", ref);
+  };
+  assert.equal(run("", 0), next, "absent tag");
+  assert.equal(run("", 0), next, "identical tag");
+  git("-C", target, "update-ref", ref, old);
+  assert.equal(run("200", 0), old, "published tag");
+  for (const status of ["", "403", "429", "500"]) assert.equal(run(status, 1), old);
+  assert.equal(run("404", 1, { MIRROR_RETAG_OID: "" }), old);
+  assert.equal(run("404", 1, { MIRROR_RETAG_OID: main }), old);
+  assert.equal(run("404", 1, { CI_COMMIT_REF_PROTECTED: "false" }), old);
+  assert.equal(run("404", 1, { RACE: "1" }), main, "competing update wins");
+  git("-C", target, "update-ref", ref, old);
+  assert.equal(run("404", 0), next, "authorized unpublished recovery");
+  assert.equal(run("", 0), next, "retry after recovery");
+} finally {
+  rmSync(sandbox, { recursive: true, force: true });
+}
 for (const command of config["addon:validate"].script) {
   assert(!/\n\s*&&/.test(command), "YAML folding must not put && at the start of a shell line");
 }
