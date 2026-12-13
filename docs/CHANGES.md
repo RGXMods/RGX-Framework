@@ -2,6 +2,10 @@
 
 ## Current Release
 
+### [v2.28.2](changelogs/2.28.2.md) - 2026-12-13
+
+- `hideTabRow = true` now hides the framework tab strip on a multi-tab panel, so an addon that draws its own navigation can suppress the generic row. An explicit boolean always wins; the one-tab default is unchanged.
+
 ### [v2.28.1](changelogs/2.28.1.md) - 2026-12-13
 
 - Preserve distinct numeric and string keys in profile exports. Update the receiving Framework before importing a v2 export.

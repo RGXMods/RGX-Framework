@@ -2,7 +2,7 @@
 
 
 
-The `v2.28.1` release fixes profile export key collisions and numeric path access.
+The `v2.28.2` release honours an explicit `hideTabRow` on multi-tab panels so addons can draw their own navigation.
 Supported interfaces are unchanged from `v2.28.0`.
 
 RGX-Framework publishes one product: the WoW addon framework. Node tooling,
@@ -11,21 +11,21 @@ World of Warcraft addon archive.
 
 ## Current Release
 
-[`v2.28.1`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.1)
+[`v2.28.2`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.2)
 publishes exactly two GitHub assets:
 
 | Asset | Purpose |
 |---|---|
-| `RGX-Framework-v2.28.1.zip` | The only product archive; install this addon |
+| `RGX-Framework-v2.28.2.zip` | The only product archive; install this addon |
 | `release.json` | In-house packager metadata for automation |
 
-The `v2.28.1` ZIP is expected to contain one `RGX-Framework/` root and exactly 118
+The `v2.28.2` ZIP is expected to contain one `RGX-Framework/` root and exactly 118
 runtime files. Verify the asset and digest after publishing with
 GitHub CLI:
 
 ```bash
-gh release view v2.28.1 --repo RGXMods/RGX-Framework --json assets \
-  --jq '.assets[] | select(.name == "RGX-Framework-v2.28.1.zip") | .digest'
+gh release view v2.28.2 --repo RGXMods/RGX-Framework --json assets \
+  --jq '.assets[] | select(.name == "RGX-Framework-v2.28.2.zip") | .digest'
 ```
 
 CurseForge is the currently configured addon service. Wago is configured with
