@@ -52,6 +52,7 @@
   <Script file="modules/auras/auras.lua" />
   <Script file="libraries/tooltip/tooltip.lua" />
   <Script file="libraries/databroker/databroker.lua" />
+  <Script file="libraries/databroker/ldb.lua" />
   <Script file="libraries/sound/sound.lua" />
   <Script file="modules/achievement/achievement.lua" />
   <Script file="modules/levelup/levelup.lua" />

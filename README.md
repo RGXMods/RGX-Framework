@@ -139,10 +139,30 @@ RGX-Framework runs without third-party libraries.
 |---|---|
 | `RGXDataBroker` | Native registry. Use `RGX:GetDataBroker()` to publish or observe RGX data objects. |
 | LibSharedMedia-3.0 | Optional, read-only sound discovery. When available through LibStub, RGX reads `HashTable("sound")` and, if supported, listens for `LibSharedMedia_Registered` to rescan after sound registrations. RGX does not publish sounds back to that library. |
-| LibDataBroker-1.1 (LDB) | No automatic exchange of data objects. External LDB displays cannot discover objects through the RGX registry. |
-| LibDBIcon | No built-in bridge. Use RGX's native minimap buttons. |
+| LibDataBroker-1.1 (LDB) | Optional two-way bridge. When the real library is already installed through LibStub, every RGX data object is mirrored into LDB and every LDB data object becomes readable through the RGX registry. Attribute writes stay live in both directions, and a name owned by both registries before activation is left untouched and logged once. RGX never publishes a fake `LibDataBroker-1.1` ID and never vendors the library. |
+| LibDBIcon | Optional one-call migration. `RGX:GetMinimap():CreateFromDataObject(name, object, db)` accepts a LibDBIcon data object and its saved table, keeping `minimapPos`, `hide`, `lock`, `OnClick`, `OnTooltipShow` and live `icon` changes. Existing RGX minimap buttons are unchanged. |
 
-A separate LDB compatibility adapter is planned. It is not included in the framework.
+Bridge status is readable at runtime:
+
+```lua
+local DB = RGX:GetDataBroker()
+DB:IsLDBBridgeActive()   -- true once the real LibDataBroker-1.1 is bridged
+DB:EnableLDBBridge()     -- manual retry; also runs automatically at load and login
+```
+
+With no LibStub or no LibDataBroker-1.1 present, the bridge is inert and the framework behaves exactly as before.
+
+Migrating a LibDBIcon caller keeps the same data object and saved table:
+
+```lua
+-- Before
+LibDBIcon:Register(name, object, MyAddonDB.libdbicon)
+
+-- After
+RGX:GetMinimap():CreateFromDataObject(name, object, MyAddonDB.libdbicon)
+```
+
+The call reads `object.icon`, `OnClick` and `OnTooltipShow`, and persists `minimapPos`, `hide` and `lock` in the table it is given. Later icon changes are applied with `btn:SetIcon(pathOrFileID)` or automatically when the same name changes through the RGX registry.
 
 ## Module Reference
 

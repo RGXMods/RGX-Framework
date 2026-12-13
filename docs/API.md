@@ -901,13 +901,30 @@ local btn = MM:Create({
     storage = db,
     angleKey = "minimapAngle",
     enabledKey = "minimapEnabled",
+    getVisible = function() return db.hide ~= true end,
+    setVisible = function(visible) db.hide = not visible end,
+    getLocked = function() return db.lock == true end,
     tooltip = { title = "...", lines = {...} },
+    onTooltip = function(tooltip, btn) end,
     onLeftClick = function(btn) end,
     onRightClick = function(btn) end,
     onCtrlRight = function(btn) btn:SetVisible(false) end,
     onVisibilityChanged = function(visible, btn) end,
 })
 ```
+
+### LibDBIcon migration
+
+```lua
+local btn = MM:CreateFromDataObject(name, object, db)
+```
+
+Creates a native button from a LibDataBroker data object and the same saved
+table a LibDBIcon caller already uses. `object.icon`, `OnClick` and
+`OnTooltipShow` are honoured; `minimapPos`, `hide` and `lock` are read and
+written in place. The one call replaces `LibDBIcon:Register(name, object, db)`.
+Repeated calls return the existing button, and no Addons-menu compartment entry
+is registered unless the caller opts in.
 
 ### Button API
 
@@ -922,6 +939,7 @@ local btn = MM:Create({
 | `btn:PlaceAtAngle()` | Reposition from stored angle |
 | `btn:GetAngle()` | Current angle in degrees |
 | `btn:SetAngle(deg)` | Store angle |
+| `btn:SetIcon(pathOrFileID)` | Repaint the button icon; returns false for an invalid value |
 | `btn:SetItemAction(itemID/nil)` | On opt-in secure buttons, arm/disarm a left-click item action; returns false in combat, ordinary mode, or for invalid IDs |
 | `btn.frame` | Raw WoW Button frame |
 
@@ -1027,6 +1045,20 @@ Data objects for minimap and datatext displays.
 New-object and attribute-change notifications isolate consumer failures, including
 errors while formatting or reporting a callback error. Other callbacks continue
 with their original arguments.
+
+### LibDataBroker-1.1 bridge
+
+```lua
+DB:IsLDBBridgeActive()   -- true once the real library is bridged
+DB:EnableLDBBridge()     -- manual retry; also runs at load and PLAYER_LOGIN
+```
+
+The bridge activates only when the real `LibDataBroker-1.1` is already present
+through LibStub and never publishes a library ID of its own. RGX objects are
+exported to LDB, LDB objects are imported into the RGX registry, and attribute
+writes stay live in both directions without feedback loops. A name owned by both
+registries before activation is left untouched and reported once. With no
+library present, both methods are inert and `IsLDBBridgeActive()` returns false.
 
 ---
 

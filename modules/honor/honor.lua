@@ -36,9 +36,12 @@ local function Fire(list, ...)
 end
 
 local function GetCurrentHonorLevel()
-    if type(UnitHonorLevel) ~= "function" then return 0 end
+    -- A pre-login placeholder is not a baseline. Zero after login is valid.
+    if type(IsLoggedIn) == "function" and not IsLoggedIn() then return nil end
+    if type(UnitHonorLevel) ~= "function" then return nil end
     local ok, value = pcall(UnitHonorLevel, "player")
-    return ok and math.max(0, math.floor(tonumber(value) or 0)) or 0
+    if not ok or type(value) ~= "number" or not RGX.API.CanAccessValue(value) then return nil end
+    if value >= 0 and value < math.huge then return math.floor(value) end
 end
 
 function Honor:OnLevelUp(fn) return AddCb(self._onLevelUp, fn) end
@@ -57,6 +60,7 @@ end
 
 function Honor:Evaluate(triggerName)
     local newLevel = GetCurrentHonorLevel()
+    if newLevel == nil then return end
     local oldLevel = self.currentHonorLevel
     self.currentHonorLevel = newLevel
     if oldLevel ~= nil and newLevel > oldLevel then

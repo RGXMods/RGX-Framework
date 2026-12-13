@@ -721,6 +721,10 @@
       "flavors": null,
       "methods": [
         {
+          "name": "EnableLDBBridge",
+          "params": []
+        },
+        {
           "name": "GetAllDataObjects",
           "params": []
         },
@@ -729,6 +733,10 @@
           "params": [
             "name"
           ]
+        },
+        {
+          "name": "IsLDBBridgeActive",
+          "params": []
         },
         {
           "name": "NewDataObject",
@@ -1986,6 +1994,14 @@
           "name": "Create",
           "params": [
             "opts"
+          ]
+        },
+        {
+          "name": "CreateFromDataObject",
+          "params": [
+            "name",
+            "object",
+            "db"
           ]
         },
         {

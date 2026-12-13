@@ -205,6 +205,44 @@ await scenario("loot reports each newly acquired item once and still reports rar
   assert(#looted == 4, "a failing callback must not block other callbacks")
 `), { __lootSource: "modules/loot/loot.lua" });
 
+await scenario("honor seeds silently and retains its baseline through unreadable samples", rgxStub(`
+  local loggedIn, level, denied = false, 0, false
+  IsLoggedIn = function() return loggedIn end
+  UnitHonorLevel = function() return level end
+  RGX.API.CanAccessValue = function() return not denied end
+  RGX.After = function(_, _, callback) callback() end
+  loadModule(__honorSource, "modules/honor/honor.lua")
+  local honor, changes = RGXHonor, {}
+  honor:Init()
+  honor:OnLevelUp(function(new, old, trigger)
+    changes[#changes + 1] = { new, old, trigger }
+  end)
+  local function update() RGX._events.HONOR_LEVEL_UPDATE("HONOR_LEVEL_UPDATE") end
+  loggedIn, level = true, nil
+  update()
+  level = 37
+  RGX._events.PLAYER_ENTERING_WORLD("PLAYER_ENTERING_WORLD")
+  assert(#changes == 0, "login must not announce the existing level")
+  level = nil
+  update()
+  level, denied = 99, true
+  update()
+  denied = false
+  local read = UnitHonorLevel
+  UnitHonorLevel = function() error("unavailable") end
+  update()
+  UnitHonorLevel, level = read, 38
+  update()
+  update()
+  assert(#changes == 1 and changes[1][1] == 38 and changes[1][2] == 37
+    and changes[1][3] == "HONOR_LEVEL_UPDATE", "only a genuine increase fires, from the last readable level")
+  level = 0
+  update()
+  level = 1
+  update()
+  assert(#changes == 2 and changes[2][2] == 0, "a real zero is a valid baseline")
+`), { __honorSource: "modules/honor/honor.lua" });
+
 await scenario("honor reports every honor award and tolerates unreadable messages", rgxStub(`
   loadModule(__honorSource, "modules/honor/honor.lua")
   local Honor = _G.RGXHonor

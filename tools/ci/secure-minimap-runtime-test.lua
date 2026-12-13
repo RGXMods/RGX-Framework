@@ -39,7 +39,17 @@ end
 env.Minimap = env.CreateFrame()
 env.InCombatLockdown = function() return combat end
 env.IsControlKeyDown = function() return false end
-env.RGXFramework = { RegisterModule = function() end }
+local brokerAttributeCallbacks = {}
+env.RGXFramework = {
+    RegisterModule = function() end,
+    GetDataBroker = function()
+        return {
+            OnAttributeChanged = function(_, fn)
+                brokerAttributeCallbacks[#brokerAttributeCallbacks + 1] = fn
+            end,
+        }
+    end,
+}
 local source = assert(loadstring(__rgxMinimapSource, "minimap.lua"))
 setfenv(source, env)
 source()
@@ -111,4 +121,65 @@ env.AddonCompartmentFrame.UnregisterAddon = nil
 assert(listed:SetCompartmentVisible(false) == false and listed:IsCompartmentVisible(), "a client that cannot remove entries reports false and leaves it listed")
 env.AddonCompartmentFrame = nil
 assert(env.RGXMinimap:Create({ name = "NoCompartmentFixture", icon = "icon" }), "clients without the compartment still create buttons")
+
+-- LibDBIcon migration: an addon that called LibDBIcon:Register(name, object, db)
+-- keeps its saved position, hide state, lock, click handlers and tooltip.
+local ldbClicks = {}
+local ldbObject = {
+    type = "launcher",
+    icon = "Interface\\Icons\\INV_Misc_QuestionMark",
+    OnClick = function(_, mouseButton)
+        ldbClicks[mouseButton] = (ldbClicks[mouseButton] or 0) + 1
+    end,
+    OnTooltipShow = function(tooltip) tooltip:AddLine("LibDBIcon fixture") end,
+}
+local ldbDB = { minimapPos = 200, hide = true, lock = true }
+local migrated = env.RGXMinimap:CreateFromDataObject("LDBIconFixtureMinimapButton", ldbObject, ldbDB)
+assert(migrated, "LibDBIcon-shaped data object must create a button")
+assert(migrated:IsShown() == false and migrated:GetEnabled() == false, "db.hide must survive migration")
+assert(math.abs(migrated:GetAngle() - 200) < 0.001, "db.minimapPos must survive migration")
+migrated:SetVisible(true)
+assert(migrated:IsShown() and ldbDB.hide == false and migrated:GetEnabled(), "visibility changes must write back to db.hide")
+migrated.frame.scripts.OnClick(migrated.frame, "LeftButton", false)
+migrated.frame.scripts.OnClick(migrated.frame, "RightButton", false)
+assert(ldbClicks.LeftButton == 1 and ldbClicks.RightButton == 1, "OnClick must receive the mouse button")
+migrated.frame.scripts.OnDragStart()
+assert(not migrated.frame.isDragging, "db.lock must block dragging")
+ldbDB.lock = false
+migrated.frame.scripts.OnDragStart()
+assert(migrated.frame.isDragging, "unlocking must allow dragging")
+migrated.frame.scripts.OnDragStop()
+local tooltipLines = {}
+env.GameTooltip = {
+    SetOwner = function() end,
+    ClearLines = function() end,
+    AddLine = function(_, text) tooltipLines[#tooltipLines + 1] = text end,
+    Show = function() end,
+    Hide = function() end,
+}
+migrated.frame.scripts.OnEnter()
+assert(tooltipLines[1] == "LibDBIcon fixture", "OnTooltipShow must render through the tooltip seam")
+env.GameTooltip = nil
+assert(env.RGXMinimap:CreateFromDataObject("LDBIconFixtureMinimapButton", ldbObject, ldbDB) == migrated,
+    "migrating twice must return the existing button")
+local lastTexture
+migrated.frame.icon = { SetTexture = function(_, value) lastTexture = value end }
+local iconWatcher = brokerAttributeCallbacks[#brokerAttributeCallbacks]
+assert(type(iconWatcher) == "function", "icon changes must be watched")
+iconWatcher("LDBIconFixtureMinimapButton", "icon", 4242)
+assert(lastTexture == 4242, "icon attribute changes must repaint the button")
+iconWatcher("OtherButton", "icon", 1)
+iconWatcher("LDBIconFixtureMinimapButton", "text", "unchanged")
+assert(lastTexture == 4242, "only this button's icon attribute may repaint it")
+local compartmentRegistrations = 0
+env.AddonCompartmentFrame = { RegisterAddon = function() compartmentRegistrations = compartmentRegistrations + 1 end }
+env.RGXMinimap:CreateFromDataObject("LDBNoCompartmentMinimapButton", { icon = "icon" }, {})
+assert(compartmentRegistrations == 0, "migration must not add an Addons-menu entry")
+env.AddonCompartmentFrame = nil
+local fileID = env.RGXMinimap:CreateFromDataObject("LDBIconFileIDMinimapButton", { icon = 134400 }, {})
+assert(fileID and fileID:SetIcon("Interface\\Icons\\INV_Misc_QuestionMark") and fileID:SetIcon(134400),
+    "fileID icons must be accepted")
+assert(not fileID:SetIcon(nil) and not fileID:SetIcon({}),
+    "invalid icons must be rejected")
+
 print("PASS secure minimap: preserved handler, two-click order, right-click exclusion, combat guards and ordinary mode")
