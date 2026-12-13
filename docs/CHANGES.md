@@ -1,14 +1,10 @@
 # Changes
 
-## Unreleased
+## Current Release
 
 ### [v2.26.0](changelogs/2.26.0.md) - 2026-12-12
 
 - Every options header carries a debug/bug action; pass `onDebug` to wire it or `debugAction = false` to hide it.
-
-Release candidate for **RGX-Framework.toc** `v2.26.0`; published stable remains `v2.25.10`.
-
-## Current Release
 
 ### [v2.25.10](changelogs/2.25.10.md) - 2026-12-11
 

@@ -1,6 +1,5 @@
 # Quick Start
 
-> Release candidate: **RGX-Framework.toc** is `v2.26.0`; published stable is `v2.25.10`.
 
 
 Current release: `v2.8.0`.

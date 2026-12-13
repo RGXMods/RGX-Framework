@@ -1,6 +1,5 @@
 # Declarative API
 
-> Release candidate: **RGX-Framework.toc** is `v2.26.0`; published stable is `v2.25.10`.
 
 
 The authoring surface and human-readable **Simplicity Contract** for RGX addons.
