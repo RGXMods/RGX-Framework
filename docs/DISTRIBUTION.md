@@ -1,5 +1,7 @@
 # Distribution
 
+> Release candidate: **RGX-Framework.toc** is `v2.26.0`; published stable is `v2.25.10`.
+
 
 The `v2.25.10` release aligns Settings AddOns sidebar icons with their labels
 and includes the shared WoW Forever biome lookup. Supported interfaces are

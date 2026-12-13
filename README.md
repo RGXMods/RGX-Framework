@@ -1,5 +1,7 @@
 # RGX-Framework
 
+> Release candidate: **RGX-Framework.toc** is `v2.26.0`; published stable is `v2.25.10`.
+
 The `v2.25.10` release aligns Settings AddOns sidebar icons, adds configurable header actions, and makes shared dialogs inherit the opening addon's theme. See the [release notes](docs/changelogs/2.25.10.md).
 
 **One dependency. Everything your addon suite needs.**

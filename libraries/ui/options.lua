@@ -915,6 +915,23 @@ function UI:CreateAddonHeader(parent, opts)
 
     local leftX, rightX = opts.icon and 62 or 14, -14
     local action = opts.headerAction
+    local defaultDebug = false
+    -- Every addon panel carries a header debug/bug action, even before the
+    -- addon wires its own diagnostics. Consumers replace it by passing
+    -- headerAction (or onDebug) and can suppress it with debugAction = false.
+    if action == nil and opts.debugAction ~= false then
+        action = {
+            icon = opts.debugIcon or "Interface\\AddOns\\RGX-Framework\\media\\debug.tga",
+            tooltip = opts.debugTooltip or "Debug",
+            onClick = type(opts.onDebug) == "function" and opts.onDebug or function()
+                if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
+                    DEFAULT_CHAT_FRAME:AddMessage("|cff8b1538RGX|r Debug is not wired for this addon yet.")
+                end
+            end,
+        }
+        opts.headerAction = action
+        defaultDebug = true
+    end
     local hasAction = type(action) == "table" and type(action.onClick) == "function"
     if hasAction then
         local anchor = CreateFrame("Frame", nil, header)
@@ -927,6 +944,9 @@ function UI:CreateAddonHeader(parent, opts)
             desaturate = action.desaturate, tooltip = action.tooltip, onClick = action.onClick,
         })
         rightX = actionX - 20
+        if defaultDebug then
+            header.debugButton = header.actionButton
+        end
     end
 
     -- Left-hand text is anchored to the right column only after that column

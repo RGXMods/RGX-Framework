@@ -1,5 +1,7 @@
 # RGX-Framework API Reference
 
+> Release candidate: **RGX-Framework.toc** is `v2.26.0`; published stable is `v2.25.10`.
+
 
 Complete public API by module. See individual module docs for deeper detail:
 

@@ -185,6 +185,10 @@ try {
     check(versionClicked, "the version callback receives the displayed version")
     check(shared._websiteLink and shared._authorLink and shared._brandLink,
       "all three shared header contact lines are copy links")
+    check(shared.debugButton and shared.debugButton.gear.texture:find("debug.tga", 1, true),
+      "every header carries the default debug action")
+    local debugSafe = pcall(function() shared.debugButton:GetScript("OnClick")(shared.debugButton) end)
+    check(debugSafe, "an unwired debug action is safe to click")
 
     local actionClicked, versionClicked = false, false
     local actionPanel = build({
