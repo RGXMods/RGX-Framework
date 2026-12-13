@@ -161,6 +161,82 @@ await scenario("loot delivers the session's first currency gain", rgxStub(`
   assert(#gained == 3, "a loss must not fire a gain, fired " .. #gained)
 `), { __lootSource: "modules/loot/loot.lua" });
 
+await scenario("loot follows item instances across slots and glow resets, including reagent bags", rgxStub(`
+  NUM_BAG_SLOTS, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 4, 5
+  local items, looted, rares = {}, {}, {}
+  C_Container = {
+    GetContainerNumSlots = function(bag)
+      assert(bag >= 0 and bag <= 5, "must not inspect bank containers")
+      return 1
+    end,
+    GetContainerItemInfo = function() return { quality = 3, itemID = 123, hyperlink = "item:123" } end,
+  }
+  C_NewItems = { IsNewItem = function(bag) return items[bag] ~= nil end }
+  ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot)
+    return { bag = bag, slot = slot, SetBagAndSlot = function(self, b, s) self.bag, self.slot = b, s end }
+  end }
+  C_Item = { GetItemGUID = function(location)
+    local guid = items[location.bag]
+    if guid == "unavailable" then error("slot changed") end
+    return guid
+  end }
+  RGX.API.CanAccessValue = function(value) return value ~= "denied" end
+  loadModule(__lootSource, "modules/loot/loot.lua")
+  RGXLoot:Init()
+  RGXLoot:OnItemLooted(function(bag) looted[#looted + 1] = bag end)
+  RGXLoot:OnRareLoot(function(bag, slot, quality) rares[#rares + 1] = { bag, slot, quality } end)
+  local update = RGX._events.BAG_NEW_ITEMS_UPDATED
+  items[5] = "A"
+  update()
+  assert(looted[1] == 5 and #rares == 1 and rares[1][1] == 5 and rares[1][2] == 1 and rares[1][3] == 3,
+    "the equipped reagent bag reports the original bag, slot and quality")
+  items[0], items[5] = "A", nil
+  update()
+  items[0] = nil
+  update()
+  items[0] = "A"
+  update()
+  assert(#looted == 1 and #rares == 1, "moving or reflagging the same instance must not replay it")
+  items[0] = "B"
+  update()
+  assert(#looted == 2 and #rares == 2, "another copy in the same glowing slot must fire")
+  items[5] = "C"
+  update()
+  assert(#looted == 3 and #rares == 3 and rares[3][1] == 5, "a later copy must not be hidden by an old glow")
+  items[0], items[5] = "unavailable", "denied"
+  update()
+  assert(#looted == 3 and #rares == 3, "a failed or denied GUID read must not replay a glowing slot")
+  items[0], items[5] = nil, nil
+  update()
+  items[0] = "denied"
+  update()
+  items[0] = "D"
+  update()
+  assert(#looted == 4 and #rares == 4, "restoring GUID access must not replay a fallback notification")
+  items[0] = nil
+  update()
+  items[5] = "D"
+  update()
+  assert(#looted == 4 and #rares == 4, "the recovered identity must follow subsequent moves")
+`), { __lootSource: "modules/loot/loot.lua" });
+
+await scenario("loot scans equipped counts, not the presence of a shared bag enum", rgxStub(`
+  Enum = { BagIndex = { ReagentBag = 5 } }
+  Constants = { InventoryConstants = { NumBagSlots = 4 } }
+  local scans, rares = {}, 0
+  GetContainerNumSlots = function(bag) scans[bag] = (scans[bag] or 0) + 1; return 1 end
+  GetContainerItemInfo = function() return nil, nil, 4 end
+  C_NewItems = { IsNewItem = function(bag) return bag == 5 end }
+  loadModule(__lootSource, "modules/loot/loot.lua")
+  RGXLoot:Init()
+  RGXLoot:OnRareLoot(function() rares = rares + 1 end)
+  RGX._events.BAG_NEW_ITEMS_UPDATED()
+  assert(scans[0] == 1 and scans[4] == 1 and not scans[5] and rares == 0, "no extra bag from enum alone")
+  Constants.InventoryConstants.NumReagentBagSlots = 1
+  RGX._events.BAG_NEW_ITEMS_UPDATED()
+  assert(scans[5] == 1 and not scans[6] and rares == 1, "count fallback includes just the equipped reagent slot")
+`), { __lootSource: "modules/loot/loot.lua" });
+
 await scenario("loot reports each newly acquired item once and still reports rares", rgxStub(`
   NUM_BAG_SLOTS = 1
   local isNew, quality = {}, {}

@@ -75,6 +75,45 @@ function Loot:OnCurrencyGained(fn) return AddCb(self._onCurrencyGained, fn) end
 
 -- ── Internal helpers ──────────────────────────────────────────────────────────
 
+local function LastEquippedBag()
+    -- Some clients define BagIndex.ReagentBag without an equipped reagent slot.
+    if NUM_TOTAL_EQUIPPED_BAG_SLOTS then return NUM_TOTAL_EQUIPPED_BAG_SLOTS end
+    local inventory = Constants and Constants.InventoryConstants
+    return (NUM_BAG_SLOTS or (inventory and inventory.NumBagSlots) or 4)
+        + (NUM_REAGENTBAG_SLOTS or (inventory and inventory.NumReagentBagSlots) or 0)
+end
+
+local function ReadItemGUID(scan, bag, slot)
+    -- Reuse one location across flagged slots. An item can move during a scan.
+    if scan.location and type(scan.location.SetBagAndSlot) == "function" then
+        scan.location:SetBagAndSlot(bag, slot)
+    else
+        scan.location = ItemLocation:CreateFromBagAndSlot(bag, slot)
+    end
+    return C_Item.GetItemGUID(scan.location)
+end
+
+local function IsNewAcquisition(scan, bag, slot)
+    local key = bag .. ":" .. slot
+    local previous = Loot._seenNewItems[key]
+    if C_Item and type(C_Item.GetItemGUID) == "function"
+        and ItemLocation and type(ItemLocation.CreateFromBagAndSlot) == "function" then
+        local ok, guid = pcall(ReadItemGUID, scan, bag, slot)
+        if ok and type(guid) == "string" and RGX.API.CanAccessValue(guid) and guid ~= "" then
+            -- A slot first reported without an identity must not fire again
+            -- merely because its GUID became readable while still flagged.
+            local seen = scan.guids[guid] or previous == true
+            scan.guids[guid] = true
+            scan[key] = guid
+            return not seen
+        end
+    end
+
+    -- Without an instance identity, re-arm only when the new flag clears.
+    scan[key] = previous or true
+    return previous == nil
+end
+
 local function ItemQuality(bag, slot)
     if C_Container and C_Container.GetContainerItemInfo then
         local info = C_Container.GetContainerItemInfo(bag, slot)
@@ -86,12 +125,14 @@ local function ItemQuality(bag, slot)
 end
 
 -- C_NewItems keeps an item flagged new until the player clears it, so a later bag update
--- still sees it. Each slot is reported once; slots that stop being new are forgotten.
+-- still sees it. Keep instance history across moves and glow resets, but only
+-- carry slot fallbacks forward while flagged. Neither survives a UI reload.
 local function ScanBagsForNewLoot()
-    local numBags = NUM_BAG_SLOTS or 4
+    local numBags = LastEquippedBag()
     local stillNew = {}
     local first, rare
 
+    stillNew.guids = Loot._seenNewItems.guids or {}
     for bag = 0, numBags do
         local numSlots = 0
         if C_Container and C_Container.GetContainerNumSlots then
@@ -103,9 +144,7 @@ local function ScanBagsForNewLoot()
         for slot = 1, numSlots do
             local isNew = C_NewItems and C_NewItems.IsNewItem and C_NewItems.IsNewItem(bag, slot)
             if isNew then
-                local key = bag .. ":" .. slot
-                stillNew[key] = true
-                if not Loot._seenNewItems[key] then
+                if IsNewAcquisition(stillNew, bag, slot) then
                     local quality = ItemQuality(bag, slot)
                     first = first or { bag, slot, quality }
                     if not rare and quality and quality >= RARE_QUALITY_THRESHOLD then

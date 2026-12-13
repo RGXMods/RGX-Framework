@@ -1297,6 +1297,12 @@ selection and UI remain consumer responsibilities.
 
 Milestone/progression modules. Each method registers a pcall-wrapped callback. Used by the level-up sound-pack products and other production consumers.
 
+`OnItemLooted` and `OnRareLoot` each report at most one matching newly flagged
+item per update across the backpack and equipped bags, including reagent bags.
+The same readable item GUID is reported only once while tracking, even after a
+move or a new-item glow reset. Without a readable GUID, the slot re-arms when
+its flag clears. A UI reload clears this history.
+
 | Module (`Global`) | Callbacks |
 |---|---|
 | Achievement (`RGXAchievement`) | `OnEarned(fn)`, `OnCriteriaEarned(fn)` |
