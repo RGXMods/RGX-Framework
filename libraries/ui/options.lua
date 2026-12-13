@@ -1126,8 +1126,12 @@ local function CreateOptionsPanel(UI, opts)
     -- A page with one tab can hide the tab row so the content starts right under the header (opts.hideTabRow).
     -- One tab is no choice at all, so a lone tab (usually "General") no longer draws a button row by default;
     -- opts.hideTabRow = false keeps the old affordance for consumers that want it.
+    -- An explicit boolean is a contract: consumers that draw their own navigation (a custom nav block) pass
+    -- hideTabRow = true and need the framework's strip gone even though they register many tabs.
     local function ShouldHideTabRow(count)
-        return singlePage or (count == 1 and opts.hideTabRow ~= false)
+        if singlePage then return true end
+        if type(opts.hideTabRow) == "boolean" then return opts.hideTabRow end
+        return count == 1
     end
     local hideTabRow = ShouldHideTabRow(#tabs)
     local maxPerRow  = opts.maxPerRow or 6

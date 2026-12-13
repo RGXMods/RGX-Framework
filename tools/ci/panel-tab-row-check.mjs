@@ -128,7 +128,10 @@ try {
     check(builtNormal == 1, "a normal panel builds its first tab")
 
     local two = build({ hideTabRow = true, tabs = { { text = "A", content = function() end }, { text = "B", content = function() end } } })
-    check(two.tabs[1].hidden ~= true and tabAreaHeight(two) > 1, "hideTabRow is ignored when there is more than one tab")
+    check(two.tabs[1].hidden == true, "an explicit hideTabRow = true hides the row on a multi-tab panel")
+    check(tabAreaHeight(two) == 1, "an explicit hideTabRow = true collapses the multi-tab area to 1px, not 0 (" .. tostring(tabAreaHeight(two)) .. ")")
+    local twoShown = build({ hideTabRow = false, tabs = { { text = "A", content = function() end }, { text = "B", content = function() end } } })
+    check(twoShown.tabs[1].hidden ~= true and tabAreaHeight(twoShown) > 1, "an explicit hideTabRow = false keeps a multi-tab row")
 
     -- Contract change (issue #156): a single tab is no choice, so it hides by
     -- default instead of drawing a redundant "General" button. hideTabRow =
@@ -253,7 +256,7 @@ try {
     console.error("panel-tab-row-check FAILED:\n - " + lua.ctx.__failures);
     process.exit(1);
   }
-  console.log("PANEL TAB ROW OK  hideTabRow hides the lone tab and keeps a 1px area; normal and multi-tab panels keep theirs");
+  console.log("PANEL TAB ROW OK  hideTabRow hides the lone tab by default, an explicit true hides a multi-tab row, and false keeps either row");
 } finally {
   lua.global.close();
 }
