@@ -69,6 +69,22 @@ try {
       snapshot.Example = nil
       assert(DB:GetDataObject("Example") == object)
     `],
+    ["repeat registration notifies once per write on the same live proxy", `
+      local created, writes, seen = 0, 0, {}
+      DB:OnNewDataObject(function() created = created + 1 end)
+      DB:OnAttributeChanged(function(name, key, value)
+        local object = DB:GetDataObject(name)
+        assert(name == "Example" and object[key] == value)
+        writes = writes + 1
+        seen[key] = value
+      end)
+      local object = DB:NewDataObject("Example", { text = "old", icon = 7 })
+      assert(writes == 0)
+      assert(DB:NewDataObject("Example", { text = "new", enabled = false }) == object)
+      assert(writes == 2 and seen.text == "new" and seen.enabled == false)
+      assert(DB:NewDataObject("Example") == object)
+      assert(created == 1 and writes == 2 and object.icon == 7)
+    `],
     ["new-object notifications survive a throwing diagnostic reporter", `
       local healthy = 0
       framework.Debug = function() error("reporter failed") end

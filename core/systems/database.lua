@@ -90,6 +90,7 @@ local function SetPath(tbl, path, value)
     else
         return false
     end
+    if #keys == 0 then return false end
     local node = tbl
     for i = 1, #keys - 1 do
         local key = keys[i]
@@ -130,7 +131,15 @@ end
 function RGX:MigrateDB(db, name, currentVersion, migrations)
     if type(currentVersion) ~= "number" or currentVersion < 1 then return end
     if type(migrations) ~= "table" then return end
-    local stored = db._dbVersion or 0
+    local stored = db._dbVersion
+    if stored == nil then stored = 0 end
+    if type(stored) == "string" then stored = tonumber(stored) end
+    -- An unknown checkpoint is not a fresh database. Replaying migrations
+    -- from zero could apply non-idempotent changes twice.
+    if type(stored) ~= "number" or stored < 0 or stored % 1 ~= 0 then
+        self:Error("Invalid stored DB version for " .. tostring(name) .. "; migrations skipped")
+        return
+    end
     if stored >= currentVersion then return end
     for v = stored + 1, currentVersion do
         if type(migrations[v]) == "function" then
@@ -508,6 +517,16 @@ end
 
 -- ── Ensure the protected "Default" profile always exists ──────────────────────
 
+local function NormalizeStores(raw)
+    if type(raw.profiles) ~= "table" then raw.profiles = {} end
+    if type(raw.global) ~= "table" then raw.global = {} end
+    if type(raw.char) ~= "table" then raw.char = {} end
+    -- Invalid entries must not remain selectable after recovering Default.
+    for name, profile in pairs(raw.profiles) do
+        if type(profile) ~= "table" then raw.profiles[name] = nil end
+    end
+end
+
 local function EnsureDefault(self)
     local raw = self._raw
     raw.profiles = raw.profiles or {}
@@ -568,9 +587,7 @@ function DB:Adopt()
 
     self._raw = g
     if self._legacyFlat then MigrateFlatProfile(g) end
-    if type(g.profiles) ~= "table" then g.profiles = {} end
-    if type(g.global) ~= "table" then g.global = {} end
-    if type(g.char) ~= "table" then g.char = {} end
+    NormalizeStores(g)
 
     if type(self._globalDefaults) == "table" then
         MergeTable(g.global, self._globalDefaults)
@@ -833,9 +850,7 @@ function RGX:NewDatabase(globalName, defaults, opts)
     _G[globalName] = _G[globalName] or {}
     local raw = _G[globalName]
     if opts.legacyFlat == true then MigrateFlatProfile(raw) end
-    raw.profiles = raw.profiles or {}
-    raw.global = raw.global or {}
-    raw.char = raw.char or {}
+    NormalizeStores(raw)
 
     -- Step 2: build the proxy table
     local db = setmetatable({

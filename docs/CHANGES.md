@@ -1,5 +1,12 @@
 # Changes
 
+## December review branch (not in v2.26.0)
+
+- Notify DataBroker observers when an existing object is registered with new attributes.
+- Return `false` for empty flat and profile write paths without changing settings.
+- Resume migrations from numeric string versions and report invalid checkpoints without replaying changes.
+- Recover malformed profile, character and global stores on creation and adoption without resetting valid profiles.
+
 ## Current Release
 
 ### [v2.26.0](changelogs/2.26.0.md) - 2026-12-12

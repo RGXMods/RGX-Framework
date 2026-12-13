@@ -11,6 +11,39 @@ local function check(cond, msg)
     end
 end
 
+-- Construction and late adoption must repair the same malformed saves.
+do
+    local name = "RGX_TestDB_Corrupt"
+    for _, late in ipairs({ false, true }) do
+        for _, saved in ipairs({
+            { profiles = true, char = 3, global = "invalid" },
+            { profiles = { Default = 1, Tank = true }, activeProfile = "Tank" },
+            { profiles = { Default = { enabled = false }, Tank = "bad" }, activeProfile = "Tank" },
+        }) do
+            local keep = { enabled = false }
+            local hasSibling = type(saved.profiles) == "table"
+            if hasSibling then saved.profiles.Healer = keep end
+            local existing = type(saved.profiles) == "table" and type(saved.profiles.Default) == "table"
+            _G[name] = saved
+            if late then _G[name] = nil end
+            local db = RGX:NewDatabase(name, { enabled = true }, { char = { level = 1 }, global = { shared = true } })
+            if late then
+                _G[name] = saved
+                check(db:Adopt(), "adopt corrupt save")
+            end
+            check(db:GetActiveProfile() == "Default" and db.enabled == not existing, "recover valid Default")
+            check(db:GetChar().level == 1 and db.global.shared, "restore char and global defaults")
+            db.marker = 42
+            check(saved.profiles.Default.marker == 42 and _G[name] == saved, "retain writable saved owner")
+            if hasSibling then
+                check(saved.profiles.Healer == keep and keep.enabled == false, "retain sibling settings")
+                check(not db:LoadProfile("Tank"), "cannot switch to invalid profile")
+            end
+        end
+    end
+    _G[name] = nil
+end
+
 -- 17. profileIsGlobal live view + SavedVariables adoption
 do
     local tName = "RGX_TestDB_Adopt"
@@ -129,8 +162,45 @@ do
     _G[tName] = nil
 end
 
+-- Run the migration cases on every invocation, not just after a failure.
+do
+    local db, steps = { _dbVersion = "1" }, {}
+    local migrations = {
+        function() steps[#steps + 1] = 1 end,
+        function() steps[#steps + 1] = 2 end,
+    }
+    RGX:MigrateDB(db, "StringVersion", 2, migrations)
+    check(#steps == 1 and steps[1] == 2 and db._dbVersion == 2, "resume numeric string without replay")
+    for _, invalid in ipairs({ "unknown", true, false, {}, -1, 1.5, math.huge }) do
+        db._dbVersion = invalid
+        RGX:MigrateDB(db, "UnknownVersion", 2, migrations)
+        check(#steps == 1 and db._dbVersion == invalid, "never replay migrations for an unknown version")
+    end
+end
+
+-- ── MigrateDB boundaries: version 1 runs; stored == current is a no-op.
+local m1 = {}
+local ranOne = false
+RGX:MigrateDB(m1, "M1", 1, { [1] = function(d) ranOne = true; d.marked = true end })
+check(ranOne == true and m1._dbVersion == 1, "version 1 must run its migration")
+local mSame = { _dbVersion = 2 }
+local ranSame = false
+RGX:MigrateDB(mSame, "MS", 2, { [1] = function() ranSame = true end })
+check(ranSame == false and mSame._dbVersion == 2,
+    "stored == current must be a no-op without running anything")
+
+do
+    local flat, name = {}, "RGX_TestDB_EmptyPath"
+    local db = RGX:NewDatabase(name, { enabled = false })
+    for _, path in ipairs({ "", "...", {} }) do
+        check(RGX:DBSet(flat, path, 1) == false and next(flat) == nil, "refuse empty flat path")
+        check(db:Set(path, 1) == false and db.enabled == false, "refuse empty profile path")
+    end
+    check(db:Set({ "nested", 1 }, true) and db.nested[1], "valid array path remains writable")
+    _G[name] = nil
+end
+
 if #failures > 0 then
-    
 -- ── Dotted-path helpers (mutation coverage): string paths, table paths,
 --        missing nodes, intermediate creation, and guard returns.
 local pathDB = { a = { b = { c = 7 } }, items = { [3] = "three" } }
@@ -146,17 +216,6 @@ check(pathDB.new.deeper.leaf == 42, "DBSet must create intermediate tables")
 RGX:DBSet(pathDB, { "items", 4 }, "four")
 check(pathDB.items[4] == "four", "DBSet must accept table paths")
 check(RGX:DBSet(pathDB, nil, 1) == false, "DBSet with a nil path must refuse")
-
--- ── MigrateDB boundaries: version 1 runs; stored == current is a no-op.
-local m1 = {}
-local ranOne = false
-RGX:MigrateDB(m1, "M1", 1, { [1] = function(d) ranOne = true; d.marked = true end })
-check(ranOne == true and m1._dbVersion == 1, "version 1 must run its migration")
-local mSame = { _dbVersion = 2 }
-local ranSame = false
-RGX:MigrateDB(mSame, "MS", 2, { [1] = function() ranSame = true end })
-check(ranSame == false and mSame._dbVersion == 2,
-    "stored == current must be a no-op without running anything")
 
 -- ── Serialization wire edges: every escape character, separators in keys,
 --        nested tables, empty-table values, and round-trip stability.
