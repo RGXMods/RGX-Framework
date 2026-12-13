@@ -323,8 +323,15 @@ Callback signature: `function(self, ...) end`. It runs after the original with t
 | `RGX:GetDB()` | The framework's own `RGXFrameworkDB` reference |
 | `RGX:DBGet(db, path, fallback)` / `RGX:DBSet(db, path, value)` | Dotted-path get/set (`"a.b.c"`). A numeric segment reads the number key when the string key is absent; a dotted write updates an existing number key but creates a string key otherwise. Table paths keep exact keys and are how you address arrays. |
 | `RGX:MigrateDB(db, name, currentVersion, migrations)` | Ordered version-based migrations. Each step runs against a detached copy; a failing step leaves no partial writes and completed steps stay durable. |
-| `RGX:SerializeTable(t)` / `RGX:DeserializeTable(str)` | Table ↔ string for import/export. Keys and strings escape separators; numeric-looking keys decode as numbers (legacy wire compatibility) |
+| `RGX:SerializeTable(t)` / `RGX:DeserializeTable(str)` | Table ↔ string for import/export. Keys and strings escape separators. See profile export compatibility below. |
 | `RGX:ShowExportDialog(title, data)` / `RGX:ShowImportDialog(title, onImport)` | Copy-paste dialogs. Default titles and buttons resolve through the locale registry. |
+
+**Profile export compatibility:** Ordinary exports retain the `RGX_DB_v1:` format. An export containing
+a string key that would decode as a number (such as `"123"` or `"00123"`) uses `RGX_DB_v2:` and marks
+that key with `\k` after escaping. This preserves both `[123]` and `["123"]` in the same table.
+Older readers reject v2, so update the receiving Framework before importing those profiles.
+Existing v1 imports still decode numeric keys as numbers; lost key types cannot be recovered.
+This affects exported strings only, not SavedVariables.
 
 The proxy returned by `NewDatabase` carries profile CRUD (verified against `core/systems/database.lua`):
 

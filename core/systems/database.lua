@@ -37,6 +37,7 @@ local _, RGX = ...
 
 local PROTECTED_PROFILE = "Default"
 local SERIAL_PREFIX = "RGX_DB_v1:"
+local STRING_KEY_PREFIX = "RGX_DB_v2:"
 
 -- Deep-merge: source fills in missing keys in target.
 local function MergeTable(target, source)
@@ -256,7 +257,7 @@ local function UnescapeSequences(s)
     return table.concat(out)
 end
 
-local function SerializeValue(val)
+local function SerializeValue(val, wire)
     local t = type(val)
     if t == "string" then
         return "S" .. EscapeSequences(val)
@@ -268,13 +269,16 @@ local function SerializeValue(val)
         local parts = {}
         for k, v in pairs(val) do
             if type(k) == "string" or type(k) == "number" then
-                local sv = SerializeValue(v)
+                local sv = SerializeValue(v, wire)
                 if sv then
-                    -- Keys share the value escape map: a key containing '='
-                    -- or ';' previously corrupted the T{...} parse. A key
-                    -- that is a pure numeric string still round-trips as a
-                    -- number key (legacy wire compatibility).
-                    table.insert(parts, EscapeSequences(tostring(k)) .. "=" .. sv)
+                    local key = EscapeSequences(tostring(k))
+                    -- Match the v1 reader's full tonumber grammar, including
+                    -- padded IDs. Literal backslashes are already doubled.
+                    if type(k) == "string" and tonumber(key) ~= nil then
+                        wire.prefix = STRING_KEY_PREFIX
+                        key = "\\k" .. key
+                    end
+                    table.insert(parts, key .. "=" .. sv)
                 end
             end
         end
@@ -283,7 +287,7 @@ local function SerializeValue(val)
     end
 end
 
-local function DeserializeValue(str)
+local function DeserializeValue(str, stringKeys)
     if not str or str == "" then return nil end
     local prefix = str:sub(1, 1)
     local body = str:sub(2)
@@ -305,11 +309,10 @@ local function DeserializeValue(str)
             local eq = content:find("=", pos)
             if not eq then break end
             local k = content:sub(pos, eq - 1)
-            local kNumber = tonumber(k)
-            if kNumber then
-                k = kNumber
+            if stringKeys and k:sub(1, 2) == "\\k" then
+                k = UnescapeSequences(k:sub(3))
             else
-                k = UnescapeSequences(k)
+                k = tonumber(k) or UnescapeSequences(k)
             end
 
             pos = eq + 1
@@ -344,7 +347,7 @@ local function DeserializeValue(str)
                 end
             end
             if valStr then
-                t[k] = DeserializeValue(valStr)
+                t[k] = DeserializeValue(valStr, stringKeys)
             end
         end
         return t
@@ -352,15 +355,20 @@ local function DeserializeValue(str)
 end
 
 function RGX:SerializeTable(t)
-    local res = SerializeValue(t)
-    return res and (SERIAL_PREFIX .. res) or ""
+    local wire = { prefix = SERIAL_PREFIX }
+    local res = SerializeValue(t, wire)
+    return res and (wire.prefix .. res) or ""
 end
 
 function RGX:DeserializeTable(str)
-    if type(str) ~= "string" or str:sub(1, #SERIAL_PREFIX) ~= SERIAL_PREFIX then
-        return nil
+    if type(str) ~= "string" then return nil end
+    if str:sub(1, #STRING_KEY_PREFIX) == STRING_KEY_PREFIX then
+        return DeserializeValue(str:sub(#STRING_KEY_PREFIX + 1), true)
     end
-    return DeserializeValue(str:sub(#SERIAL_PREFIX + 1))
+    if str:sub(1, #SERIAL_PREFIX) == SERIAL_PREFIX then
+        return DeserializeValue(str:sub(#SERIAL_PREFIX + 1), false)
+    end
+    return nil
 end
 
 -- ── Export / Import popups ─────────────────────────────────────────────────────

@@ -252,8 +252,16 @@ check(decoded.nested and decoded.nested.deep and decoded.nested.deep.deeper.leaf
     "deeply nested escapes must round-trip")
 check(type(decoded.numericKey) == "number" and decoded.numericKey == 5,
     "a nil table value must not break the tree")
-check(decoded.strKey[123] == "numeric-string key",
-    "numeric-looking string keys decode as numbers (legacy wire compatibility)")
+check(decoded.strKey["123"] == "numeric-string key",
+    "string keys must be escaped and recoverable")
+check(decoded.strKey[123] == nil, "a string key must not also create a numeric alias")
+do
+    -- Freeze the historical bytes independently of the current writer.
+    local decoded = RGX:DeserializeTable("RGX_DB_v1:T{strKey=T{123=Snumeric-string key}}")
+    check(decoded.strKey[123] == "numeric-string key",
+        "numeric-looking string keys decode as numbers (legacy wire compatibility)")
+    check(decoded.strKey["123"] == nil, "legacy imports must not invent string keys")
+end
 check(decoded.specialKey["a=b;c"] == "escaped key",
     "string keys with separators must be escaped and recoverable")
 check(RGX:DeserializeTable("") == nil, "an empty wire string must deserialize to nil")

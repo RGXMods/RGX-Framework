@@ -499,6 +499,20 @@ await scenario("wire format stays stable for legacy readers", `
   local expected = [[RGX_DB_v1:T{path=SInterface\\\\AddOns\\\\logo.tga}]]
   assert(wire == expected, "wire format drifted: " .. wire)
 `);
+await scenario("profile export preserves mixed key types without upgrading ordinary exports", `
+  local db = RGX:NewDatabase("WireDB", {})
+  db.items = { [123] = "number", ["123"] = false, ["00123"] = "padded",
+      ["1e2"] = "exponent", [ [[\\k123]] ] = "literal" }
+  local wire = db:SerializeProfile()
+  assert(wire:match("^RGX_DB_v2:"), wire)
+  local data = assert(db:DeserializeProfile(wire))
+  assert(data.items[123] == "number" and data.items["123"] == false)
+  assert(data.items["00123"] == "padded" and data.items["1e2"] == "exponent")
+  assert(data.items[ [[\\k123]] ] == "literal")
+  assert(RGX:SerializeTable(data) == wire)
+  assert(RGX:SerializeTable({items = {[123] = "number"}}) == "RGX_DB_v1:T{items=T{123=Snumber}}")
+  assert(db:DeserializeProfile("RGX_DB_v3:T{}") == nil)
+`);
 await scenario("migration failures keep completed steps durable", `
   local db = {}
   local runs = { 0, 0, 0 }
