@@ -1,20 +1,17 @@
 # Changes
 
-## Source-tree changes
-
-The following correction is present in source and has not been published.
-
-- Frame-event registration refuses callback-only or unverifiable event types
-  before any native attempt. The legacy combat-log capability now checks that
-  dispatch contract as well as the client family; callback-only Forever builds
-  no longer enter the forbidden CLEU registration retry loop.
-- Game modules acquire event watchers on first subscription and release them
-  with the last. Combat and auras split into independent trigger groups,
-  narrow unit groups register natively, and idle startup performs no watcher or
-  scan work. `PetBattles`, `Delves` and `Inventory` follow the same rule while
-  their state queries remain live.
-
 ## Current Release
+
+### [v2.28.0](changelogs/2.28.0.md) - 2026-12-13
+
+- Bridge LibDataBroker-1.1 both ways when the real library is installed, and migrate LibDBIcon buttons with `RGX:GetMinimap():CreateFromDataObject(name, object, db)`.
+- Acquire game-module watchers on first subscription and release them with the last; narrow unit groups register natively and callback-only events stay unregistered.
+- Report the first readable honor gain after login, and identify loot by item instance across moves and equipped reagent bags.
+- Run each migration step on a detached copy, so a failure leaves no partial writes and completed steps stay durable.
+- Localize the profile import/export dialogs in all 12 supported client languages.
+- Call a foreign addon's SharedMedia export helpers only after `SM:RegisterProvider`.
+- Require both Settings registration functions before creating an options canvas, and reuse options chrome across theme changes.
+- Publish prose-only changelog notes without aborting the tag release before packaging.
 
 ### [v2.27.0](changelogs/2.27.0.md) - 2026-12-13
 

@@ -2,9 +2,10 @@
 
 
 
-The `v2.27.0` release includes the full timer bar library and framework
-adapter. The standalone embedding experiment is source-only. Supported
-interfaces are unchanged from `v2.26.0`.
+The `v2.28.0` release adds optional LibDataBroker/LibDBIcon interop and the
+on-demand watcher lifecycle. The timer bar library and the standalone embedding
+experiment from `v2.27.0` are unchanged. Supported interfaces are unchanged
+from `v2.27.0`.
 
 RGX-Framework publishes one product: the WoW addon framework. Node tooling,
 schemas, documentation, references, and future Studio code never belong in the
@@ -12,21 +13,21 @@ World of Warcraft addon archive.
 
 ## Current Release
 
-[`v2.27.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.27.0)
+[`v2.28.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.0)
 publishes exactly two GitHub assets:
 
 | Asset | Purpose |
 |---|---|
-| `RGX-Framework-v2.27.0.zip` | The only product archive; install this addon |
+| `RGX-Framework-v2.28.0.zip` | The only product archive; install this addon |
 | `release.json` | In-house packager metadata for automation |
 
-The `v2.27.0` ZIP is expected to contain one `RGX-Framework/` root and exactly 117
+The `v2.28.0` ZIP is expected to contain one `RGX-Framework/` root and exactly 118
 runtime files. Verify the asset and digest after publishing with
 GitHub CLI:
 
 ```bash
-gh release view v2.27.0 --repo RGXMods/RGX-Framework --json assets \
-  --jq '.assets[] | select(.name == "RGX-Framework-v2.27.0.zip") | .digest'
+gh release view v2.28.0 --repo RGXMods/RGX-Framework --json assets \
+  --jq '.assets[] | select(.name == "RGX-Framework-v2.28.0.zip") | .digest'
 ```
 
 CurseForge is the currently configured addon service. Wago is configured with

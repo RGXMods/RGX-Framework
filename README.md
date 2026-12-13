@@ -1,7 +1,7 @@
 # RGX-Framework
 
 
-`v2.27.0` recovers malformed profile stores, retries failed options tabs, and keeps DataBroker displays up to date when a source registers again. See the [release notes](docs/changelogs/2.27.0.md).
+`v2.28.0` bridges LibDataBroker and LibDBIcon, completes on-demand watchers, and finishes the December review batch. See the [release notes](docs/changelogs/2.28.0.md).
 
 **One dependency. Everything your addon suite needs.**
 
@@ -14,7 +14,7 @@ system. It is not a player-facing addon; it loads silently and exposes an API.
 ---
 
 ## Quick Start
-**Latest published release:** [`v2.27.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.27.0)
+**Latest published release:** [`v2.28.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.0)
 
 **1. Declare the dependency:**
 
