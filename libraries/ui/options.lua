@@ -1185,6 +1185,10 @@ local function CreateOptionsPanel(UI, opts)
         brand = opts.brand, brandUrl = opts.brandUrl,
         version = opts.version, style = opts.style,
         onVersionClick = opts.onVersionClick, headerAction = opts.headerAction,
+        -- Forward the debug/header-action inputs too. Without them a consumer that passes onDebug,
+        -- debugAction, debugIcon or debugTooltip silently got the framework's "not wired" default.
+        onDebug = opts.onDebug, debugAction = opts.debugAction,
+        debugIcon = opts.debugIcon, debugTooltip = opts.debugTooltip,
         hasCloseButton = opts.closeButton ~= false and not opts.openInSettings,
     })
     panel._accentLine = header._accentLine
