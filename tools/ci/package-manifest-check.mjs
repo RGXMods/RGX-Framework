@@ -100,6 +100,7 @@ function runtimeSourceFiles() {
     "media/logo.tga",
     "media/round.tga",
     "media/square.tga",
+    "media/debug.tga",
   ];
 }
 
@@ -246,6 +247,7 @@ function validateRuntime(entries, expectedPaths) {
       || relativePath === "media/logo.tga"
       || relativePath === "media/round.tga"
       || relativePath === "media/square.tga"
+      || relativePath === "media/debug.tga"
       || relativePath === "libraries/colors/hexmask.tga"
       || relativePath === "libraries/colors/hexring.tga"
       || relativePath === "libraries/design/panel_rounded.tga"
