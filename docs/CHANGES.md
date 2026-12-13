@@ -2,6 +2,11 @@
 
 ## Current Release
 
+### [v2.28.1](changelogs/2.28.1.md) - 2026-12-13
+
+- Preserve distinct numeric and string keys in profile exports. Update the receiving Framework before importing a v2 export.
+- Let dotted paths reach existing numeric keys when the corresponding string key is absent.
+
 ### [v2.28.0](changelogs/2.28.0.md) - 2026-12-13
 
 - Bridge LibDataBroker-1.1 both ways when the real library is installed, and migrate LibDBIcon buttons with `RGX:GetMinimap():CreateFromDataObject(name, object, db)`.

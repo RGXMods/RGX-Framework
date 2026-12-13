@@ -1,7 +1,7 @@
 # RGX-Framework
 
 
-`v2.28.0` bridges LibDataBroker and LibDBIcon, completes on-demand watchers, and finishes the December review batch. See the [release notes](docs/changelogs/2.28.0.md).
+`v2.28.1` preserves numeric-looking string keys in profile exports and fixes dotted paths into older profiles. See the [release notes](docs/changelogs/2.28.1.md).
 
 **One dependency. Everything your addon suite needs.**
 
@@ -14,7 +14,7 @@ system. It is not a player-facing addon; it loads silently and exposes an API.
 ---
 
 ## Quick Start
-**Latest published release:** [`v2.28.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.0)
+**Latest published release:** [`v2.28.1`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.1)
 
 **1. Declare the dependency:**
 
