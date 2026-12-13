@@ -59,6 +59,10 @@ function assets(dir='') {
 }
 assets();
 for(const file of readdirSync(root))if(/^LICENSE(?:\..*)?$/.test(file))add(file);
+// Releaseable project files the client never loads but the public package and
+// its manifest require: the developer contract and bundled font notices.
+if(existsSync(join(root,'AGENTS.md')))add('AGENTS.md');
+for(const name of ['README.md','LICENSES.md'])if(existsSync(join(root,'libraries/fonts/media',name)))add(join('libraries/fonts/media',name));
 const entries={},manifest=[];
 for(const [file,bytes]of [...files].sort(([a],[b])=>a.localeCompare(b))) {
  entries[`${folder}/${file}`]=bytes;
