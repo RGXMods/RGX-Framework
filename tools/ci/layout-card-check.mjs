@@ -26,15 +26,17 @@ try {
       function f:SetPoint(_, x, y) self.x = x; self.y = y end
       return f
     end
-    function UI:CreateSection()
+    function UI:CreateSection(parent, opts)
       local card = frame(300, 200)
-      card.headerBand = {}
+      card.headerBand = { icon = opts.icon }
       card.content = frame(300, 146)
       return card
     end
     function CreateFrame(_, _, parent) return frame(parent:GetWidth(), parent:GetHeight()) end
     assert(loadstring('return function(UI) '..columns..' end'))()(UI)
     local card = UI:CreateCard(frame(300, 300), { title = 'Quest Toast' })
+    local branded = UI:CreateCard(frame(300, 300), { title = 'Display', icon = 'eye' })
+    assert(branded.headerBand.icon == 'eye' and card.headerBand.icon == nil, 'section icon lost or leaked')
     local size, reset = frame(200, 38), frame(190, 20)
     card.flow:Add(size, { fill = true })
     card.flow:Add(reset, { fill = true })

@@ -97,6 +97,7 @@ function runtimeSourceFiles() {
     ...listFiles("core"),
     ...listFiles("modules"),
     ...listFiles("libraries"),
+    "media/framework.tga",
     "media/logo.tga",
     "media/round.tga",
     "media/square.tga",
@@ -244,6 +245,7 @@ function validateRuntime(entries, expectedPaths) {
       || relativePath === "LICENSE.txt"
       || relativePath === "AGENTS.md"
       || /^(?:core|modules|libraries)\/.+\.lua$/.test(relativePath)
+      || relativePath === "media/framework.tga"
       || relativePath === "media/logo.tga"
       || relativePath === "media/round.tga"
       || relativePath === "media/square.tga"

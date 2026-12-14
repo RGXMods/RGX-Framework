@@ -603,6 +603,7 @@ function UI:CreateCard(parent, opts)
     opts = opts or {}
     local card = UI:CreateSection(parent, {
         title = opts.title or "",
+        icon = opts.icon,
         height = opts.height or 120,
     })
 

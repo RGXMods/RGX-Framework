@@ -1,7 +1,7 @@
 # RGX-Framework
 
 
-`v2.28.2` lets an addon with its own navigation hide the framework tab strip. See the [release notes](docs/changelogs/2.28.2.md).
+`v2.28.3` connects the options header to the addon’s configured debug action. See the [release notes](docs/changelogs/2.28.3.md).
 
 **One dependency. Everything your addon suite needs.**
 
@@ -14,7 +14,7 @@ system. It is not a player-facing addon; it loads silently and exposes an API.
 ---
 
 ## Quick Start
-**Latest published release:** [`v2.28.2`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.2)
+**Latest published release:** [`v2.28.3`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.3)
 
 **1. Declare the dependency:**
 
