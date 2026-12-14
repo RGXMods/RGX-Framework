@@ -1410,10 +1410,15 @@ function Design:CreateSectionHeader(parent, text, icon)
         header = CreateFrame("Frame", nil, parent, "BackdropTemplate")
         header:SetHeight(32)
         self:ApplyBackdrop(header, "solid", 0.95)
-        -- Section headers frame in a muted version of the theme's primary color:
-        -- the primary token dimmed down, never the full-brightness variant, so
-        -- every addon gets a subdued frame that follows its theme.
-        header:SetBackdropBorderColor(self:Unpack("mainBorder"))
+        if self:IsThemeOverride() then
+            header:SetBackdropBorderColor(self:Unpack("mainBorder"))
+        else
+            -- Match BLU's native Solid band. Branding belongs on the title,
+            -- not the edge: dark primaries otherwise disappear into the card.
+            header:SetBackdropColor(0.06, 0.10, 0.16, 0.95)
+            header:SetBackdropBorderColor(0.14, 0.20, 0.28, 1)
+            header.familyBand = true
+        end
     end
 
     local leftInset = 10
@@ -1430,13 +1435,18 @@ function Design:CreateSectionHeader(parent, text, icon)
     label:SetPoint("LEFT", leftInset, 0)
     label:SetText(text)
     local titleTheme = self:TitleColor(opts.titleFrom)
+    if header.familyBand == true then
+        local r, g, b = self:Unpack("primary")
+        local lift = math.max(0, 0.58 - (0.299 * r + 0.587 * g + 0.114 * b))
+        titleTheme = { math.min(1, r + lift), math.min(1, g + lift), math.min(1, b + lift) }
+    end
     if header.clientBar then titleTheme = { 1, 1, 1 } end   -- the game's header bars carry a white title
     if titleTheme then
         label:SetTextColor(titleTheme[1], titleTheme[2], titleTheme[3])
     else
         label:SetTextColor(self:Unpack("primary"))
     end
-    ApplyDefaultFont(label)
+    if header.familyBand ~= true then ApplyDefaultFont(label) end
     header.label = label
 
     return header
@@ -1456,7 +1466,7 @@ function Design:CreateSection(parent, title, icon, opts)
     local section = self:CreateFrame(parent, { color = "panelAlt", square = opts.square, role = "card" })
 
     if title then
-        local header = self:CreateSectionHeader(section, title, icon)
+        local header = self:CreateSectionHeader(section, title, icon or "Interface\\Icons\\INV_Misc_Gear_08")
         header:SetPoint("TOPLEFT",  10, -8)
         header:SetPoint("TOPRIGHT", -10, -8)
         section.header = header

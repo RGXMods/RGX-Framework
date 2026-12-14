@@ -2,6 +2,10 @@
 
 ## Current Release
 
+### [v2.28.4](changelogs/2.28.4.md) - 2026-12-13
+
+- Match BLU’s native card header fill, edge, font and icon inset. Lift dark title colours for readability and keep explicit style overrides.
+
 ### [v2.28.3](changelogs/2.28.3.md) - 2026-12-13
 
 - Cards forward section icons to the same header used by BLU.
