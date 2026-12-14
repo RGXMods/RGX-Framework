@@ -18,10 +18,12 @@ rows and pagination without introducing a second layout/scroll owner.
   track/trigger/swatch and keeps the shared right inset, independent of labels.
 - Flow rows vertically center elements and allocate flexible widths after
   reserving fixed/right-aligned controls; natural dimensions are remeasured.
-- `CreateCard(parent, { columns = 1|2, columnGap = 8 })` exposes `.columns`
-  and `.flows`; `.flow` aliases the first flow. `AutoHeight()` uses the tallest
-  column. Once enabled, width/show changes reflow it automatically; an explicit
-  fixed-height card remains fixed until the caller asks for AutoHeight.
+- `CreateCard(parent, { columns = 1|2, columnGap = 8, columnWidth })` exposes
+  `.columns` and `.flows`; `.flow` aliases the first flow. Columns share the
+  card width evenly unless `columnWidth` pins them, which centres the block at
+  one fixed size instead. `AutoHeight()` uses the tallest column. Once enabled,
+  width/show changes reflow it automatically; an explicit fixed-height card
+  remains fixed until the caller asks for AutoHeight.
 
 ```lua
 local card = UI:CreateCard(column, { title = "Display", columns = 2 })
@@ -47,6 +49,34 @@ manage their own state callbacks. Clicking the text calls the checkbox's current
 native click path once, including its checked-state change and `OnClick`
 handler. Disabled checkboxes reject text clicks. The text hit target follows
 the label's bounds and does not cover adjacent inline controls.
+
+### Shared debug page
+
+Every addon's debug page is one page, so diagnostics read the same in the whole
+family. `UI:CreateDebugPage(parent, opts)` builds BLU's layout: a 44px band with
+the icon, title, one-line hint, ON/OFF status and a 44x20 master switch, then a
+`Debug Scopes` card holding two centred columns of tick boxes with a description
+under each. `opts.scopes` is the ordered list
+(`{ key, label, description, default }`), `opts.state` holds the master switch
+(`opts.masterKey`, default `enabled`), `opts.scopeStorage` holds the scope flags
+(default: the same table), and `onMasterChange(value)` / `onScopeChange(key,
+value)` report edits. `opts.scopeDefault` decides an unset scope's value.
+
+`UI:CreateDebugDialog(opts)` wraps that page in the 660x480 framed dialog an
+addon opens from its header action, places it in `opts.host`'s strata ten levels
+above that host (Blizzard Settings is a different strata on Classic Era), and
+adds it to `UISpecialFrames` once so Escape closes it. Consumers own their state
+table and scope list; they never lay the page out themselves.
+
+```lua
+onDebug = function()
+  UI:CreateDebugDialog({
+    name = "MyAddonDebugDialog", title = "Debugging", host = self.panel,
+    scopes = self:DebugScopes(), state = self._debugState, scopeDefault = false,
+    onMasterChange = function(on) self:Print(on and "Debug ON" or "Debug OFF") end,
+  })
+end
+```
 
 `CreateCheckbox` and `CreateToggle` accept additive `onEnter`/`onLeave`
 callbacks (the checkbox takes them as a third argument). They install with

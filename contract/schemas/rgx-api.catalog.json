@@ -2995,6 +2995,13 @@
           ]
         },
         {
+          "name": "CreateDebugPage",
+          "params": [
+            "parent",
+            "options"
+          ]
+        },
+        {
           "name": "CreateDefinitionEditor",
           "params": [
             "parent",
