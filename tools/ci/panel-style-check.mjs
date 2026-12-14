@@ -189,6 +189,78 @@ try {
     check(textPanel.settingsCategoryName == "Example",
       "the Settings category can omit its inline icon independently of the header")
 
+    -- Opening in Settings: a cached category id can go stale after the client
+    -- rebuilds its list, the sidebar name carries icon markup the client does
+    -- not match, and the host window can be closed. Each case must still open
+    -- the addon page instead of reporting failure (Classic Era 1.15).
+    local host = widget()
+    rawset(host, "hidden", true)
+    SettingsPanel = host
+    local openCalls, currentID, accept = {}, 42, {}
+    Settings = {
+      OpenToCategory = function(target)
+        openCalls[#openCalls + 1] = target
+        if accept[target] then
+          if accept[target] == "show" then host:Show() end
+          return accept[target] ~= "show" and true or nil
+        end
+        return false
+      end,
+      GetCategory = function(name)
+        if name == "Plain label" then return { ID = currentID } end
+      end,
+      RegisterCanvasLayoutCategory = function() return { ID = currentID } end,
+      RegisterAddOnCategory = function() end,
+    }
+    local function openPanel(settings)
+      local panel = UI:CreateOptionsPanel({
+        addonName = "OpenTest", openInSettings = true, sidebarTitle = "Plain label",
+        icon = "TestIcon", tabs = { { text = "Page", content = function() end } },
+      })
+      panel._categoryID = settings.staleID
+      return panel
+    end
+
+    -- 1: stale id -> cache cleared, plain-name lookup resolves the fresh id.
+    accept = { [42] = true }
+    local stale = openPanel({ staleID = 41 })
+    openCalls = {}
+    stale:Open()
+    check(stale._categoryID == 42, "a stale Settings category id is re-resolved")
+    check(openCalls[1] == 41 and openCalls[2] == 42,
+      "the stale id is tried first, then the freshly resolved one (" .. tostring(openCalls[1]) .. "," .. tostring(openCalls[2]) .. ")")
+
+    -- 2: only the plain name opens; markup names and stale ids are refused.
+    accept = { ["Plain label"] = "show" }
+    local markup = openPanel({})
+    markup._categoryID = nil
+    Settings.GetCategory = function() end
+    openCalls = {}
+    markup:Open()
+    check(host:IsShown(), "the plain sidebar name opens when the client refuses the icon-markup name")
+    check(openCalls[#openCalls] == "Plain label"
+      and openCalls[#openCalls - 1] == "|TTestIcon:16:16:0:-6|t Plain label",
+      "the markup name is tried once before the plain name (" .. table.concat(openCalls, " | ") .. ")")
+
+    -- 3: nothing opens, the host is closed, the page is inside it -> show the host.
+    accept = {}
+    rawset(host, "hidden", true)
+    local embedded = openPanel({})
+    embedded._categoryID = nil
+    embedded.GetParent = function() return host end
+    embedded:Open()
+    check(host:IsShown(), "a closed Settings host is shown rather than opening nothing")
+
+    -- 4: a detached panel still opens on its own when Settings refuses.
+    SettingsPanel = nil
+    local alone = UI:CreateOptionsPanel({ addonName = "Alone", openInSettings = true,
+      tabs = { { text = "Page", content = function() end } } })
+    alone._categoryID = nil
+    alone:Hide()
+    alone:Open()
+    check(not alone:IsShown(), "a registered page with no reachable host is not shown as a detached duplicate")
+    Settings, SettingsPanel = nil, nil
+
     -- Every listed style builds a full options panel with the standard controls, so every framework addon works in all of them.
     for _, id in ipairs(D.STYLE_ORDER) do
       local made = {}

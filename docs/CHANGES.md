@@ -2,6 +2,10 @@
 
 ## Current Release
 
+### [v2.28.5](changelogs/2.28.5.md) - 2026-12-13
+
+- Open an addon’s Settings page again after the Blizzard Settings window was closed. A stale category id is re-resolved, the sidebar’s icon-markup name is retried as plain text, and a closed host is shown instead of silently opening nothing.
+
 ### [v2.28.4](changelogs/2.28.4.md) - 2026-12-13
 
 - Match BLU’s native card header fill, edge, font and icon inset. Lift dark title colours for readability and keep explicit style overrides.

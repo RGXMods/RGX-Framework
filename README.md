@@ -1,7 +1,7 @@
 # RGX-Framework
 
 
-`v2.28.4` aligns native card headers with BLU. See the [release notes](docs/changelogs/2.28.4.md).
+`v2.28.5` aligns native card headers with BLU. See the [release notes](docs/changelogs/2.28.5.md).
 
 **One dependency. Everything your addon suite needs.**
 
@@ -14,7 +14,7 @@ system. It is not a player-facing addon; it loads silently and exposes an API.
 ---
 
 ## Quick Start
-**Latest published release:** [`v2.28.4`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.4)
+**Latest published release:** [`v2.28.5`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.5)
 
 **1. Declare the dependency:**
 

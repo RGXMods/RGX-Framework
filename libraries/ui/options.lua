@@ -1587,6 +1587,16 @@ end
         end
     end
 
+    -- A sidebar title may carry an inline icon ("|Tpath:16:16|t Name"). The
+    -- client stores that markup in the category name but does not always match
+    -- it when opening the category by name, so keep a plain form for lookups.
+    local function PlainCategoryName(name)
+        if type(name) ~= "string" then return nil end
+        local plain = name:gsub("|T[^|]*|t%s*", "")
+        plain = plain:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        return plain ~= "" and plain or nil
+    end
+
     function panel:ResolveCategoryID()
         if self._categoryID ~= nil then
             return self._categoryID
@@ -1601,6 +1611,7 @@ end
         if Settings and type(Settings.GetCategory) == "function" then
             local names = {
                 self.settingsCategoryName,
+                PlainCategoryName(self.settingsCategoryName),
                 self.name,
                 opts.categoryName,
                 opts.title,
@@ -1712,20 +1723,65 @@ end
             local categoryID = self:ResolveCategoryID()
             if clock then local now = clock(); timings.category = now - mark; mark = now end
             local categoryName = self.settingsCategoryName or self.name
+            local canOpenCategory = Settings and type(Settings.OpenToCategory) == "function"
 
-            if Settings and type(Settings.OpenToCategory) == "function" and categoryID ~= nil then
+            if canOpenCategory and categoryID ~= nil then
                 opened = TryOpenToCategory(categoryID)
             end
 
-            if Settings and type(Settings.OpenToCategory) == "function" and not opened and categoryName then
+            -- A category id can go stale when the client rebuilds its settings
+            -- list (observed on Classic Era after the window is closed). Drop the
+            -- cached id and resolve once more before falling back to names.
+            if canOpenCategory and not opened and categoryID ~= nil then
+                self._category, self._categoryID = nil, nil
+                local fresh = self:ResolveCategoryID()
+                if fresh ~= nil and fresh ~= categoryID then
+                    opened = TryOpenToCategory(fresh)
+                end
+            end
+
+            if canOpenCategory and not opened and categoryName then
                 opened = TryOpenToCategory(categoryName)
             end
 
-            if not (Settings and type(Settings.OpenToCategory) == "function") and not opened then
+            -- The sidebar title carries inline icon markup; the client does not
+            -- always match that name, so retry with the plain title.
+            if canOpenCategory and not opened then
+                local plain = PlainCategoryName(categoryName)
+                if plain and plain ~= categoryName then
+                    opened = TryOpenToCategory(plain)
+                end
+            end
+
+            if canOpenCategory and not opened then
+                local host = _G.SettingsPanel or _G.InterfaceOptionsFrame
+                if type(host) == "table" and type(host.IsShown) == "function" then
+                    -- The call can report failure while the page did open, or
+                    -- leave the host closed after it was dismissed. Show the host
+                    -- that owns this page rather than opening nothing at all.
+                    if host:IsShown() then
+                        opened = true
+                    elseif type(host.Show) == "function" then
+                        -- Only a page parented under the host renders when it
+                        -- shows; a detached panel keeps the standalone path.
+                        local node, embedded = self, false
+                        while node do
+                            if node == host then embedded = true break end
+                            node = node.GetParent and node:GetParent() or nil
+                        end
+                        if embedded then
+                            host:Show()
+                            opened = host:IsShown() and true or false
+                        end
+                    end
+                end
+            end
+
+            if not canOpenCategory and not opened then
                 opened = TryLegacyOpen(self)
             end
 
-            if Settings and type(Settings.OpenToCategory) == "function" and not opened then
+            if canOpenCategory and not opened then
                 RGX:Debug("[RGXOptions] Settings.OpenToCategory failed for", categoryName or categoryID)
                 return false
             end
