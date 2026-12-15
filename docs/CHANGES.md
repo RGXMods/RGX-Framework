@@ -2,6 +2,10 @@
 
 ## Current Release
 
+### [v2.28.7](changelogs/2.28.7.md) - 2026-12-14
+
+- Declarative `Print` / `Warn` / `Error` and the welcome now use the shared chat helper, so addon messages carry their own artwork and branded prefix. The welcome is one line with the installed TOC version; warnings and errors stay visible and the saved chat and login preferences keep working.
+
 ### [v2.28.6](changelogs/2.28.6.md) - 2026-12-13
 
 - Ship one shared debug page, `UI:CreateDebugPage`. Consumers host it inside their options panel, like Terrain Indicator, so the header bug icon opens a page instead of a popout window. The layout is BLU's: a 44px band with the icon, title, hint, ON/OFF status and master switch, then a two-column scopes card with a description under every option.

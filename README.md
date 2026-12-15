@@ -1,7 +1,7 @@
 # RGX-Framework
 
 
-`v2.28.6` ships one shared debug page for every addon. See the [release notes](docs/changelogs/2.28.6.md).
+`v2.28.7` routes declarative chat and the welcome through the shared chat helper. See the [release notes](docs/changelogs/2.28.7.md).
 
 **One dependency. Everything your addon suite needs.**
 
@@ -14,7 +14,7 @@ system. It is not a player-facing addon; it loads silently and exposes an API.
 ---
 
 ## Quick Start
-**Latest published release:** [`v2.28.6`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.6)
+**Latest published release:** [`v2.28.7`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.7)
 
 **1. Declare the dependency:**
 
