@@ -102,15 +102,80 @@ check(#captured == 1, "LoginMessage prints after re-enable")
 check(loginReturn == true, "LoginMessage returns true when printed")
 check(contains(captured[1], "hello again"), "login output contains the message")
 
--- ── 7: welcome goes through LoginMessage when enabled
-local welcomeAddon = RGXAddon("LoginWelcome", { welcome = "welcome when on" })
+-- ── 7: declarative output uses the addon icon, brand and installed version
+local welcomeIcon = "Interface\\AddOns\\LoginWelcome\\media\\icon.tga"
+local welcomeAddon = RGXAddon("LoginWelcome", {
+    brand = "8b1538",
+    icon = welcomeIcon,
+    welcome = "welcome when on",
+    table = { db = {} },
+})
 startCapture()
 RGX:FireEvent("ADDON_LOADED", "LoginWelcome")
+RGX:FireEvent("ADDON_LOADED", "LoginWelcome")
 stopCapture()
-check(#captured == 1, "welcome emits exactly one line when enabled, got " .. #captured)
+check(#captured == 1, "welcome emits exactly one line and cannot repeat on a second load event, got " .. #captured)
 check(contains(captured[1], "welcome when on"), "welcome text present")
-check(contains(captured[1], "RGX") and contains(captured[1], "logo.tga"),
-    "welcome uses the framework login prefix")
+check(contains(captured[1], welcomeIcon) and not contains(captured[1], "logo.tga"),
+    "welcome uses the addon icon instead of the framework logo")
+check(contains(captured[1], "[|r|cff8b1538LoginWelcome|r|cffffffff]|r"),
+    "welcome uses the addon name and brand color")
+check(contains(captured[1], "Version:") and contains(captured[1], "1.2.3"),
+    "welcome includes the installed addon TOC version")
+
+startCapture()
+welcomeAddon:Print("|cff112233[LOGINWELCOME]|r normal branded output")
+stopCapture()
+check(#captured == 1 and contains(captured[1], "normal branded output"),
+    "declarative Print uses the addon chat path")
+check(contains(captured[1], welcomeIcon) and not contains(captured[1], "[LOGINWELCOME]"),
+    "Print retains the addon icon and strips a legacy embedded tag")
+
+welcomeAddon.db.chatOutput = false
+startCapture()
+welcomeAddon:Print("muted normal output")
+stopCapture()
+check(#captured == 0, "the declarative chatOutput setting suppresses normal output")
+welcomeAddon.db.chatOutput = true
+welcomeAddon.db.chatPrefix = "Mine"
+startCapture()
+welcomeAddon:Print("custom prefix output")
+stopCapture()
+check(#captured == 1 and contains(captured[1], "[|r|cff8b1538Mine|r"),
+    "declarative output rereads the saved chat prefix")
+welcomeAddon.db.chatPrefix = nil
+
+local loginOffAddon = RGXAddon("LoginWelcomeSettingOff", {
+    welcome = "welcome disabled by addon setting",
+    table = { db = { loginMessage = false } },
+})
+startCapture()
+RGX:FireEvent("ADDON_LOADED", "LoginWelcomeSettingOff")
+loginOffAddon:Print("ordinary output remains enabled")
+stopCapture()
+check(#captured == 1 and contains(captured[1], "ordinary output remains enabled"),
+    "loginMessage = false suppresses only the addon welcome")
+
+local chatOffAddon = RGXAddon("LoginWelcomeChatOff", {
+    brand = "8b1538",
+    icon = welcomeIcon,
+    welcome = "welcome disabled by chat master",
+    table = { db = { chatOutput = false } },
+})
+startCapture()
+RGX:FireEvent("ADDON_LOADED", "LoginWelcomeChatOff")
+chatOffAddon:Print("ordinary output disabled by chat master")
+stopCapture()
+check(#captured == 0, "chatOutput = false suppresses both declarative welcome and Print")
+startCapture()
+chatOffAddon:Warn("warning remains visible")
+chatOffAddon:Error("error remains visible")
+stopCapture()
+check(#captured == 2 and contains(captured[1], "warning remains visible")
+    and contains(captured[2], "error remains visible"),
+    "declarative warnings and errors remain visible when normal chat is off")
+check(contains(captured[1], welcomeIcon) and contains(captured[2], welcomeIcon),
+    "declarative warnings and errors use the addon icon")
 
 -- ── /rgxf login status
 startCapture()

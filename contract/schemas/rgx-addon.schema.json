@@ -155,7 +155,7 @@
     },
     "welcome": {
       "x-rgx-ships": "today",
-      "description": "Message printed with the addon's branded prefix on load.",
+      "description": "Message and installed TOC version printed once with the addon's icon and branded prefix on load; obeys addon chat/login settings and the framework login preference.",
       "type": "string"
     },
     "onInit": {

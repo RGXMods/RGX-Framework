@@ -26,7 +26,10 @@ try {
   lua.doStringSync(`
     _G.RGXFrameworkDB = {}
     C_AddOns = { GetAddOnMetadata = function(name, field)
-        if field == "Version" then return "2.7.5" end
+        if field == "Version" then
+            if name == "RGX-Framework" then return "2.7.5" end
+            if name == "LoginWelcome" then return "1.2.3" end
+        end
         return nil
     end }
     strtrim = function(s) return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end

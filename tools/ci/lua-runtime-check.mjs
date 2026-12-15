@@ -12,6 +12,7 @@ const files = {
   core: join(ROOT, "core", "core.lua"),
   events: join(ROOT, "core", "systems", "events.lua"),
   runtime: join(ROOT, "core", "systems", "runtime.lua"),
+  utils: join(ROOT, "core", "systems", "utils.lua"),
   test: join(HERE, "declarative-every-runtime-test.lua"),
   columnsTest: join(HERE, "declarative-columns-runtime-test.lua"),
   compatTest: join(HERE, "declarative-compat-runtime-test.lua"),
@@ -27,6 +28,7 @@ try {
   lua.ctx.__rgxCoreSource = readFileSync(files.core, "utf8");
   lua.ctx.__rgxEventsSource = readFileSync(files.events, "utf8");
   lua.ctx.__rgxRuntimeSource = readFileSync(files.runtime, "utf8");
+  lua.ctx.__rgxUtilsSource = readFileSync(files.utils, "utf8");
   lua.ctx.__rgxTestSource = readFileSync(files.test, "utf8");
   lua.ctx.__rgxColumnsTestSource = readFileSync(files.columnsTest, "utf8");
   lua.ctx.__rgxCompatTestSource = readFileSync(files.compatTest, "utf8");
@@ -76,6 +78,7 @@ try {
     loadSource(__rgxCoreSource, "core/core.lua")("RGX-Framework", RGX)
     loadSource(__rgxEventsSource, "core/systems/events.lua")("RGX-Framework", RGX)
     loadSource(__rgxRuntimeSource, "core/systems/runtime.lua")("RGX-Framework", RGX)
+    loadSource(__rgxUtilsSource, "core/systems/utils.lua")("RGX-Framework", RGX)
     __rgxBuildAddonOptionTabs = loadSource("return function(RGX)\\n" .. __rgxOptionCompositorSource
         .. "\\nreturn BuildAddonOptionTabs end", "libraries/ui/options.lua")()(RGX)
     loadSource(__rgxTestSource, "tools/ci/declarative-every-runtime-test.lua")()

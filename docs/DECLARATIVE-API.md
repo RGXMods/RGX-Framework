@@ -55,7 +55,7 @@ framework bug — report it.
 | `standard` | omitted: place General at the top left of the first page, with minimap visibility and chat output. If `welcome` is set, a Chat card groups its master switch and login checkbox. The Addons-menu launcher remains available independently | `false` omits these cards; a table forwards title, labels, description, login-message and callback overrides |
 | `title` | plain `"RGX Name"` is presented as the branded `RGX \| Name` family title; defaults to the addon name | string |
 | `icon` | Explicit minimap texture (string), otherwise the RGX square mark | texture-path string overrides the header icon |
-| `welcome` | startup string printed with the framework icon and `[RGX]` prefix on load; obeys the global `/rgxf login on|off` preference | — |
+| `welcome` | startup string and installed TOC version printed once with the addon icon, branded prefix and `Version:` detail; obeys the addon chat/login settings and global `/rgxf login on|off` preference | — |
 | `onInit` | function(addon), runs on ADDON_LOADED after `db`/`options` exist — the imperative escape hatch | — |
 | `every` | `name = { seconds, function(addon, timer) }`; starts after ADDON_LOADED and first fires after the interval | multiple deterministically named repeating timers; handlers may self-cancel with `addon:CancelTimer(timer)` |
 | `on` | `trigger = function(addon, ...)` with a trigger word from the table below; bound after ADDON_LOADED | any UPPER_CASE key subscribes to that raw WoW event |
