@@ -104,7 +104,22 @@ if (baseUrl) {
 run(["config", "user.name", "RGX Public Mirror"], { cwd: out });
 run(["config", "user.email", "public-mirror@realmgx.com"], { cwd: out });
 run(["add", "-A"], { cwd: out });
-run(["commit", "-q", "-m", `Public mirror of ${ref}${tag ? ` (${tag})` : ""} [public-mirror]`], { cwd: out });
+// A re-run of the same source produces the same sanitized tree. That is a
+// success, not a failure: the mirror already matches this ref, so leave the
+// existing commit in place and let the caller push a no-op fast-forward. An
+// empty `git commit` used to fail the mirror job on a duplicate pipeline.
+let unchanged = false;
+try {
+  run(["diff", "--cached", "--quiet"], { cwd: out });
+  unchanged = true;
+} catch {
+  unchanged = false;
+}
+if (unchanged) {
+  console.error(`PUBLIC MIRROR CURRENT  ${ref} already matches the sanitized tree`);
+} else {
+  run(["commit", "-q", "-m", `Public mirror of ${ref}${tag ? ` (${tag})` : ""} [public-mirror]`], { cwd: out });
+}
 if (tag) run(["tag", "-a", tag, "-m", `RGX-Framework ${tag} public tree`], { cwd: out });
 const commit = run(["rev-parse", "HEAD"], { cwd: out }).trim();
 if (shaOut) writeFileSync(shaOut, `${commit}\n`);
