@@ -7,6 +7,10 @@ on:
         description: The addon folder and primary TOC stem.
         required: true
         type: string
+      public-release-url:
+        description: Public storefront for a release built from a private repository.
+        required: false
+        type: string
     secrets:
       CF_API_KEY:
         required: false
@@ -83,6 +87,7 @@ jobs:
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
           RELEASE_TITLE: ${{ needs.publish.outputs.title }}
+          PUBLIC_RELEASE_URL: ${{ inputs.public-release-url }}
         run: |
           if [[ -z "$DISCORD_WEBHOOK" ]]; then
             echo "Discord notification skipped: no webhook configured."
@@ -94,7 +99,9 @@ jobs:
             || !/^\/api\/webhooks\/\d+\/[\w-]+$/.test(url.pathname)) {
             throw new Error("Invalid Discord webhook URL");
           }
-          const release = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/releases/tag/${process.env.GITHUB_REF_NAME}`;
+          const release = process.env.PUBLIC_RELEASE_URL
+            || `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/releases/tag/${process.env.GITHUB_REF_NAME}`;
+          if (URL.parse(release)?.protocol !== "https:") throw new Error("Invalid public release URL");
           const response = await fetch(url, {
             method: "POST",
             redirect: "error",
