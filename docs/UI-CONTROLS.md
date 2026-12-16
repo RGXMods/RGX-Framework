@@ -883,9 +883,13 @@ standard panel routes through this factory automatically.
 Both the header and the standard options panel accept a single `headerAction`
 table with `onClick`, `tooltip`, `icon`, `texCoords` and `desaturate`. If
 `onClick` is supplied, the 14px slot sits beside the version and all three
-right-hand rows reserve its width. `onVersionClick` remains independently
-clickable. The button is exposed as `header.actionButton` or
-`panel.headerActionButton` for callers that need to update its state.
+right-hand rows reserve its width. The slot is anchored on the header's 8px
+inner edge, matching the accent line; a panel that shows the Blizzard close
+control keeps the close corner and moves the slot to 26px so the two controls
+never overlap. `onVersionClick` remains independently clickable. The slot and
+button are exposed as `header.actionSlot` / `header.actionButton` and
+`panel.headerActionSlot` / `panel.headerActionButton` for callers that need to
+align or update them.
 
 Declarative `RGXAddon` options put General at the top left. The round minimap
 checkbox does not affect the Addons-menu launcher. A single chat-output

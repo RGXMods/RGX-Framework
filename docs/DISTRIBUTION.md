@@ -2,7 +2,8 @@
 
 
 
-The `v2.28.7` release routes declarative chat and the welcome through the shared chat helper.
+The `v2.28.8` release puts the shared header bug icon on the header's 8px
+inner edge, removing the dead band to its right on every addon panel.
 Supported interfaces are unchanged from `v2.28.0`.
 
 RGX-Framework publishes one product: the WoW addon framework. Node tooling,
@@ -11,21 +12,21 @@ World of Warcraft addon archive.
 
 ## Current Release
 
-[`v2.28.7`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.7)
+[`v2.28.8`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.8)
 publishes exactly two GitHub assets:
 
 | Asset | Purpose |
 |---|---|
-| `RGX-Framework-v2.28.7.zip` | The only product archive; install this addon |
+| `RGX-Framework-v2.28.8.zip` | The only product archive; install this addon |
 | `release.json` | In-house packager metadata for automation |
 
-The `v2.28.7` ZIP is expected to contain one `RGX-Framework/` root and exactly 119
+The `v2.28.8` ZIP is expected to contain one `RGX-Framework/` root and exactly 119
 runtime files. Verify the asset and digest after publishing with
 GitHub CLI:
 
 ```bash
-gh release view v2.28.7 --repo RGXMods/RGX-Framework --json assets \
-  --jq '.assets[] | select(.name == "RGX-Framework-v2.28.7.zip") | .digest'
+gh release view v2.28.8 --repo RGXMods/RGX-Framework --json assets \
+  --jq '.assets[] | select(.name == "RGX-Framework-v2.28.8.zip") | .digest'
 ```
 
 CurseForge is the currently configured addon service. Wago is configured with

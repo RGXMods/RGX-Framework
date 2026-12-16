@@ -2,6 +2,10 @@
 
 ## Current Release
 
+### [v2.28.8](changelogs/2.28.8.md) - 2026-12-16
+
+- The shared header bug icon sits on the header's 8px inner edge, so the debug row no longer leaves a dead band to its right. Panels with the Blizzard close control keep that corner reserved, and `header.actionSlot` / `panel.headerActionSlot` expose the 14px slot for custom chrome.
+
 ### [v2.28.7](changelogs/2.28.7.md) - 2026-12-14
 
 - Declarative `Print` / `Warn` / `Error` and the welcome now use the shared chat helper, so addon messages carry their own artwork and branded prefix. The welcome is one line with the installed TOC version; warnings and errors stay visible and the saved chat and login preferences keep working.

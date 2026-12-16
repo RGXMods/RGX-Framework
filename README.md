@@ -1,7 +1,7 @@
 # RGX-Framework
 
 
-`v2.28.7` routes declarative chat and the welcome through the shared chat helper. See the [release notes](docs/changelogs/2.28.7.md).
+`v2.28.8` puts the shared header bug icon on the header's 8px inner edge, so the debug row no longer leaves a dead band to its right. See the [release notes](docs/changelogs/2.28.8.md).
 
 **One dependency. Everything your addon suite needs.**
 
@@ -14,7 +14,7 @@ system. It is not a player-facing addon; it loads silently and exposes an API.
 ---
 
 ## Quick Start
-**Latest published release:** [`v2.28.7`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.7)
+**Latest published release:** [`v2.28.8`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.8)
 
 **1. Declare the dependency:**
 

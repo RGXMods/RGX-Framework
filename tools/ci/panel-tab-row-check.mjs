@@ -213,8 +213,27 @@ try {
     actionHeader.versionButton:GetScript("OnClick")()
     check(actionClicked and versionClicked, "the header and version actions remain independent")
     local right = actionPanel._versionText.points[1]
-    check(right[4] == -34 and #actionPanel._versionText.points == 1,
+    check(right[4] == -28 and #actionPanel._versionText.points == 1,
       "the version anchors by its right edge and reserves the trailing action")
+    -- The action sits on the header's 8px inner edge (#187): the icon must not
+    -- leave a dead band to its right on a panel without the close control.
+    local actionAnchorPoint = actionPanel.headerActionSlot.points[1]
+    check(actionAnchorPoint[1] == "RIGHT" and actionAnchorPoint[4] == -8,
+      "the header action sits on the header's 8px inner edge")
+    local actionIconPoint = action.points[1]
+    check(action.w == 14 and action.h == 14 and actionIconPoint[4] == 0,
+      "the 14px action icon is centred in its slot")
+
+    -- A panel that shows the close control keeps the close corner: the action
+    -- clears it at -26 and the right column at -46.
+    local closePanel = build({
+      width = 360, version = "1.2.3",
+      tabs = { { text = "General" } },
+      headerAction = { icon = "debug.tga", onClick = function() end },
+    })
+    local closeAction = closePanel.headerActionButton
+    check(closePanel.headerActionSlot.points[1][4] == -26 and closePanel._versionText.points[1][4] == -46,
+      "the action and right column clear the Blizzard close control")
 
     -- A header action must reserve the right column, not the header centre:
     -- the old centre anchor clipped long subtitles with an ellipsis.
