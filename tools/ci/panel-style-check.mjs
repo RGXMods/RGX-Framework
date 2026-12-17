@@ -32,6 +32,7 @@ try {
       if k == "GetScript" then return function(self, n) local sc = rawget(self, "scripts") return sc and sc[n] end end
       if k == "Hide" then return function(self) rawset(self, "hidden", true) end end
       if k == "Show" then return function(self) rawset(self, "hidden", false) end end
+      if k == "SetShown" then return function(self, shown) rawset(self, "hidden", not shown) end end
       if k == "IsShown" or k == "IsVisible" then return function(self) return rawget(self, "hidden") ~= true end end
       if k == "GetFont" then return function() return "f", 12, "" end end
       if k == "GetStringWidth" then return function() return 80 end end
@@ -77,7 +78,8 @@ try {
     function RGXFramework:After(_, f) f() end
     function RGXFramework:DismissColorPicker() end
     function RGXFramework:GetDropdowns() return nil end
-    function RGXFramework:Print(...) end
+    local chat = {}
+    function RGXFramework:Print(message) chat[#chat + 1] = message end
     local RGX = RGXFramework
     assert(loadstring(design))('RGX-Framework', RGX)
     assert(loadstring(controls))('RGX-Framework', RGX)
@@ -112,6 +114,51 @@ try {
     -- Default: the style active at creation.
     local _, c = build({})
     check(c.content == "framework", "default: content is built in the current style (" .. tostring(c.content) .. ")")
+
+    do
+      local makeDebugPage = UI.CreateDebugPage
+      local pages, states = {}, {}
+      function UI:CreateDebugPage(parent, opts)
+        states[#states + 1] = opts.state
+        local page = makeDebugPage(self, parent, opts)
+        pages[#pages + 1] = page
+        return page
+      end
+      local panel = UI:CreateOptionsPanel({ addonName = "DebugFixture", tabs = {
+        { text = "General", content = noop },
+        { text = "Other", content = noop },
+      } })
+      local click = panel.headerActionButton:GetScript("OnClick")
+      panel:SelectTab(2)
+      check(#chat == 0 and #pages == 0, "default debugging is off and built lazily")
+      click(panel.headerActionButton)
+      local page = pages[1]
+      check(page and page:GetParent():IsShown() and not panel.contents[2]:IsShown(),
+        "the header bug shows the real shared page in the panel instead of a popup")
+      check(#panel.tabs == 2 and panel._activeTab == nil, "debug does not add or highlight a tab button")
+      page.masterSwitch.button:GetScript("OnClick")(page.masterSwitch.button)
+      check(states[1].enabled, "the shared master switch enables only this panel's diagnostics")
+      panel:Retheme()
+      check(pages[2]:GetParent():IsShown() and states[2] == states[1] and states[2].enabled,
+        "retuning the theme keeps inline Debug visible and retains its diagnostics state")
+      click(panel.headerActionButton)
+      check(panel._activeTab == 2 and panel.contents[2]:IsShown() and not page:GetParent():IsShown(),
+        "a second click returns to the page that was open")
+      click(panel.headerActionButton)
+      panel:SelectTab(1)
+      check(panel.contents[1]:IsShown() and not page:GetParent():IsShown(),
+        "a normal tab exits Debug and displays only its own content")
+      check(table.concat(chat, ";"):find("DebugFixture options: built General", 1, true)
+        and chat[#chat] == "DebugFixture options: opened General", "enabled scopes report real page actions")
+      local before = #chat
+      local optOut = UI:CreateOptionsPanel({ addonName = "OptOut", debugAction = false })
+      check(not optOut.headerActionButton, "the caller can explicitly omit the default action")
+      local custom = 0
+      local override = UI:CreateOptionsPanel({ addonName = "Override", onDebug = function() custom = custom + 1 end })
+      override.headerActionButton:GetScript("OnClick")(override.headerActionButton)
+      check(custom == 1 and #pages == 2 and #chat == before, "the existing custom callback is left alone")
+      UI.CreateDebugPage = makeDebugPage
+    end
 
     local attempts = 0
     local retry = UI:CreateOptionsPanel({ addonName = "Retry", tabs = {

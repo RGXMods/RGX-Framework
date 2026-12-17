@@ -62,21 +62,16 @@ under each. `opts.scopes` is the ordered list
 (default: the same table), and `onMasterChange(value)` / `onScopeChange(key,
 value)` report edits. `opts.scopeDefault` decides an unset scope's value.
 
-`UI:CreateDebugDialog(opts)` wraps that page in the 660x480 framed dialog an
-addon opens from its header action, places it in `opts.host`'s strata ten levels
-above that host (Blizzard Settings is a different strata on Classic Era), and
-adds it to `UISpecialFrames` once so Escape closes it. Consumers own their state
-table and scope list; they never lay the page out themselves.
+The default options-panel bug button opens this page inside the panel. It
+offers session-only diagnostics for page navigation and page builds. Click the
+bug again to return to the previous page, or select an existing tab. The debug
+page does not add a tab button or change the addon's tab indices.
 
-```lua
-onDebug = function()
-  UI:CreateDebugDialog({
-    name = "MyAddonDebugDialog", title = "Debugging", host = self.panel,
-    scopes = self:DebugScopes(), state = self._debugState, scopeDefault = false,
-    onMasterChange = function(on) self:Print(on and "Debug ON" or "Debug OFF") end,
-  })
-end
-```
+For addon-specific diagnostics, pass `onDebug` or `headerAction` to route the
+button to your own in-panel page. Consumers own their scope list and decide
+where to store their settings. Set `debugAction = false` to suppress the
+default button. `UI:CreateDebugDialog(opts)` remains available for existing
+callers.
 
 `CreateCheckbox` and `CreateToggle` accept additive `onEnter`/`onLeave`
 callbacks (the checkbox takes them as a third argument). They install with
