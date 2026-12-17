@@ -90,8 +90,8 @@ jobs:
           PUBLIC_RELEASE_URL: ${{ inputs.public-release-url }}
         run: |
           if [[ -z "$DISCORD_WEBHOOK" ]]; then
-            echo "Discord notification skipped: no webhook configured."
-            exit 0
+            echo "::error::DISCORD_WEBHOOK secret is empty; release notification was not sent."
+            exit 1
           fi
           node --input-type=module <<'NODE'
           const url = URL.parse(process.env.DISCORD_WEBHOOK);

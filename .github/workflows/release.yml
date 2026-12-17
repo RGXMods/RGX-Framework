@@ -251,8 +251,8 @@ jobs:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
         run: |
           if [[ -z "${DISCORD_WEBHOOK:-}" ]]; then
-            echo "::warning::DISCORD_WEBHOOK secret is empty - skipping Discord notification."
-            exit 0
+            echo "::error::DISCORD_WEBHOOK secret is empty; release notification was not sent."
+            exit 1
           fi
 
           summary="${DISCORD_SUMMARY}"
@@ -350,8 +350,8 @@ jobs:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
         run: |
           if [[ -z "${DISCORD_WEBHOOK:-}" ]]; then
-            echo "::warning::DISCORD_WEBHOOK secret is empty - skipping failure notification."
-            exit 0
+            echo "::error::DISCORD_WEBHOOK secret is empty; failure notification was not sent."
+            exit 1
           fi
           version="${{ steps.version.outputs.version }}"
           run_id="${{ github.run_id }}"
@@ -379,4 +379,11 @@ jobs:
                 timestamp: $timestamp
               }]
             }' > payload.json
-          curl -s -H "Content-Type: application/json" -X POST -d @payload.json "$DISCORD_WEBHOOK"
+          http_code=$(curl -s -o /tmp/discord_resp.txt -w "%{http_code}" \
+            -H "Content-Type: application/json" -X POST -d @payload.json "$DISCORD_WEBHOOK")
+          echo "Discord webhook HTTP status: $http_code"
+          if [[ "$http_code" != 2* ]]; then
+            echo "::error::Failure notification failed (HTTP $http_code):"
+            cat /tmp/discord_resp.txt
+            exit 1
+          fi
