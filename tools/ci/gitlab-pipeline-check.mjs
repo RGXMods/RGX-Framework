@@ -18,6 +18,8 @@ function matches(expression, context) {
     case '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH': return Boolean(context.branch) && context.branch === "main";
     case '$CI_COMMIT_TAG': return Boolean(context.tag);
     case '$CI_COMMIT_TAG =~ /^v/': return Boolean(context.tag) && context.tag.startsWith("v");
+    case '$CI_COMMIT_REF_PROTECTED == "true" && $CI_COMMIT_TAG =~ /^v[0-9]+\\.[0-9]+\\.[0-9]+([+-][0-9A-Za-z.-]+)?$/':
+      return context.protected === true && /^v[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$/.test(context.tag);
     case '$PUBLIC_MIRROR_ENABLED == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH':
       return context.publicMirrorEnabled === true && Boolean(context.branch) && context.branch === "main";
     case '$PUBLIC_MIRROR_ENABLED == "true" && $CI_COMMIT_TAG =~ /^v/':
@@ -64,6 +66,72 @@ for (const hasContractTools of [true, false]) {
   }
 }
 }
+const releaseJob = config["release:gitlab"];
+for (const [tag, isProtected, expected] of [
+  ["v2.7.9", true, true], ["v2.7.9-beta.1", true, true],
+  ["v2.7.9", false, false], ["v1", true, false], ["", true, false],
+]) {
+  assert.equal(selected(releaseJob, { tag, protected: isProtected }), expected);
+}
+assert(config.stages.indexOf(releaseJob.stage) > config.stages.indexOf("validate"));
+
+// Exercise the actual shared job with a fake Releases API. No project write
+// or live credential is needed to check the request and read-back contract.
+const releases = mkdtempSync(join(tmpdir(), "rgx-gitlab-release-"));
+try {
+  const mock = join(releases, "api.cjs");
+  writeFileSync(mock, `
+    const assert = require('node:assert/strict');
+    let posted = false;
+    global.fetch = async (url, options) => {
+      const base = 'https://gitlab.example/api/v4/projects/42/releases';
+      const mode = process.env.MODE;
+      assert.equal(options.headers['JOB-TOKEN'], 'fixture-job');
+      assert.equal(options.redirect, 'error');
+      if (options.method === 'POST') {
+        assert.equal(url, base);
+        assert(!posted && !['existing', 'wrong-sha', 'denied', 'missing'].includes(mode));
+        assert.deepEqual(JSON.parse(options.body), {
+          tag_name: 'v2.7.9', name: 'Test Addon v2.7.9', description: process.env.DESCRIPTION,
+        });
+        posted = true;
+        return new Response(null, { status: mode === 'race' ? 409 : mode === 'create-fails' ? 500 : 201 });
+      }
+      assert.equal(url, base + '/v2.7.9');
+      if (mode === 'denied') return new Response(null, { status: 403 });
+      if (posted || ['existing', 'wrong-sha'].includes(mode)) {
+        return Response.json({ tag_name: 'v2.7.9', commit: { id: mode === 'wrong-sha' ? 'other' : 'candidate' } });
+      }
+      return new Response(null, { status: 404 });
+    };
+  `);
+  const run = (mode, description = "") => spawnSync("sh", ["-ec", releaseJob.script[0]], {
+    cwd: releases, encoding: "utf8",
+    env: { PATH: process.env.PATH, NODE_OPTIONS: `--require=${mock}`,
+      CI_API_V4_URL: "https://gitlab.example/api/v4", CI_PROJECT_ID: "42",
+      CI_PROJECT_TITLE: "Test Addon", CI_COMMIT_TAG: "v2.7.9",
+      CI_COMMIT_SHA: "candidate", CI_JOB_TOKEN: "fixture-job", MODE: mode, DESCRIPTION: description },
+  });
+  const result = (mode, status, message, description) => {
+    const runResult = run(mode, description);
+    assert.equal(runResult.status, status, `${mode}: ${runResult.stderr}`);
+    assert.match(runResult.stdout + runResult.stderr, message);
+  };
+  result("existing", 0, /GITLAB RELEASE OK/);
+  result("wrong-sha", 1, /does not match/);
+  result("denied", 1, /read-back failed \(HTTP 403\)/);
+  result("missing", 1, /No release notes found/);
+  mkdirSync(join(releases, "docs/changelogs"), { recursive: true });
+  writeFileSync(join(releases, "docs/CHANGELOG.md"),
+    "## 2.7.10\n\n- Newer\n\n## 2.7.9\n\n- Target\n\n### Detail\n\n## 2.7.8\n\n- Older\n");
+  result("create", 0, /GITLAB RELEASE OK/, "- Target\n\n### Detail");
+  writeFileSync(join(releases, "docs/changelogs/2.7.9.md"), "# Tagged notes\n\n- Exact contents\n");
+  result("race", 0, /GITLAB RELEASE OK/, "# Tagged notes\n\n- Exact contents\n");
+  result("create-fails", 1, /creation failed \(HTTP 500\)/, "# Tagged notes\n\n- Exact contents\n");
+} finally {
+  rmSync(releases, { recursive: true, force: true });
+}
+
 assert.deepEqual(config["contract:bundle"].needs, ["addon:validate"]);
 assert.deepEqual(config["mirror:github"].needs, ["addon:validate"]);
 const mirrorScript = config["mirror:github"].script.join("\n");
