@@ -2,6 +2,10 @@
 
 ## Current Release
 
+### [v2.28.10](changelogs/2.28.10.md) - 2026-12-17
+
+- Plain settings cards no longer receive a generic gear icon by default; a card shows an icon only when the addon passes `icon`, and `icon = false` suppresses one explicitly.
+
 ### [v2.28.9](changelogs/2.28.9.md) - 2026-12-17
 
 - The default header Debug action opens the shared diagnostics page inside options panels, session-only, without a placeholder chat message; custom callbacks, opt-outs and tab indices are unchanged.

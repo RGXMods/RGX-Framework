@@ -1,7 +1,7 @@
 # RGX-Framework
 
 
-`v2.28.9` opens the default header Debug action as the shared diagnostics page inside options panels. See the [release notes](docs/changelogs/2.28.9.md).
+`v2.28.10` omits the generic default icon on plain settings cards, so cards show an icon only when the addon passes one. See the [release notes](docs/changelogs/2.28.10.md).
 
 **One dependency. Everything your addon suite needs.**
 
@@ -14,7 +14,7 @@ system. It is not a player-facing addon; it loads silently and exposes an API.
 ---
 
 ## Quick Start
-**Latest published release:** [`v2.28.9`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.9)
+**Latest published release:** [`v2.28.10`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.28.10)
 
 **1. Declare the dependency:**
 
