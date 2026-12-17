@@ -1,0 +1,118 @@
+name: Publish a tagged consumer addon
+
+on:
+  workflow_call:
+    inputs:
+      addon:
+        description: The addon folder and primary TOC stem.
+        required: true
+        type: string
+      public-release-url:
+        description: Public storefront for a release built from a private repository.
+        required: false
+        type: string
+    secrets:
+      CF_API_KEY:
+        required: false
+      WAGO_API_TOKEN:
+        required: false
+      DISCORD_WEBHOOK:
+        required: false
+
+concurrency:
+  group: publish-consumer-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      title: ${{ steps.publish.outputs.title }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check out the shared release tools
+        uses: actions/checkout@v4
+        with:
+          repository: RGXMods/RGX-Framework
+          ref: 114bd2054a56b7aaddd26e0e0065dc270949d469
+          path: .framework-source
+          persist-credentials: false
+      - name: Verify tag, TOC and release notes
+        id: metadata
+        shell: bash
+        env:
+          ADDON: ${{ inputs.addon }}
+        run: |
+          [[ "$ADDON" =~ ^[[:alnum:]][[:alnum:]_-]*$ ]]
+          version=$(awk '/^## Version:/ { sub(/^## Version:[[:space:]]*v?/, ""); sub(/\r$/, ""); print; exit }' "$ADDON.toc")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$GITHUB_REF_NAME" == "v$version" ]]
+          test -s "docs/changelogs/$version.md"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build the addon archive
+        env:
+          ADDON: ${{ inputs.addon }}
+        run: |
+          npm --prefix .framework-source/tools/ci ci --no-audit --no-fund
+          node .framework-source/tools/release/build-addon-package.mjs . "$ADDON.toc" artifacts
+      - name: Publish the release
+        id: publish
+        env:
+          ADDON: ${{ inputs.addon }}
+          VERSION: ${{ steps.metadata.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+        run: |
+          node .framework-source/tools/release/publish-release.mjs \
+            --toc "$ADDON.toc" --archive "artifacts/$ADDON-v$VERSION.zip" \
+            --tag "$GITHUB_REF_NAME" --release-type release \
+            --changelog-file "docs/changelogs/$VERSION.md" --out artifacts
+          node -e 'const {name, version} = require("./artifacts/release.json").releases[0]; console.log(`title=${name} ${version}`)' >> "$GITHUB_OUTPUT"
+
+  notify:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Announce the published release
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          RELEASE_TITLE: ${{ needs.publish.outputs.title }}
+          PUBLIC_RELEASE_URL: ${{ inputs.public-release-url }}
+        run: |
+          if [[ -z "$DISCORD_WEBHOOK" ]]; then
+            echo "Discord notification skipped: no webhook configured."
+            exit 0
+          fi
+          node --input-type=module <<'NODE'
+          const url = URL.parse(process.env.DISCORD_WEBHOOK);
+          if (!url || url.origin !== "https://discord.com" || url.username || url.password
+            || !/^\/api\/webhooks\/\d+\/[\w-]+$/.test(url.pathname)) {
+            throw new Error("Invalid Discord webhook URL");
+          }
+          const release = process.env.PUBLIC_RELEASE_URL
+            || `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/releases/tag/${process.env.GITHUB_REF_NAME}`;
+          if (URL.parse(release)?.protocol !== "https:") throw new Error("Invalid public release URL");
+          const response = await fetch(url, {
+            method: "POST",
+            redirect: "error",
+            signal: AbortSignal.timeout(15000),
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              username: "RGX Releases",
+              allowed_mentions: { parse: [] },
+              embeds: [{ title: process.env.RELEASE_TITLE, url: release, color: 9114936 }],
+            }),
+          }).catch(() => { throw new Error("Discord webhook request failed"); });
+          if (!response.ok) throw new Error(`Discord returned HTTP ${response.status}`);
+          console.log("Discord release notification delivered.");
+          NODE
