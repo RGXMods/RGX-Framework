@@ -491,7 +491,9 @@ returns card content frames; call `left.card:FitContent()` and
 `right.card:FitContent()` once both columns are built.
 
 `UI:CreateCard(parent, { title = "Font" })` provides a section with a flow
-layout. Anchor stacked cards to the previous card's bottom so `FitContent()`
+layout. A card shows a title icon only when `icon` is passed; omit it for a
+plain settings card (pass `icon = false` to suppress one explicitly). Anchor
+stacked cards to the previous card's bottom so `FitContent()`
 or `AutoHeight()` can reflow the column. Use
 `UI:CreateColumns(parent, 2, { card = false })` for plain column hosts when
 the cards themselves supply the section borders.

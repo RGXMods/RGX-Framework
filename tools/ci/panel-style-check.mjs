@@ -160,6 +160,15 @@ try {
       UI.CreateDebugPage = makeDebugPage
     end
 
+    do
+      local plain = UI:CreateCard(UIParent, { title = "Plain settings" })
+      check(plain.header and not plain.header.icon, "a plain settings card has no decorative default icon")
+      local purposeful = UI:CreateCard(UIParent, { title = "Named", icon = "Interface\\Icons\\INV_Misc_Bell_01" })
+      check(purposeful.header and purposeful.header.icon ~= nil, "an explicit card icon is retained")
+      local suppressed = UI:CreateCard(UIParent, { title = "Suppressed", icon = false })
+      check(suppressed.header and not suppressed.header.icon, "icon = false suppresses a card icon")
+    end
+
     local attempts = 0
     local retry = UI:CreateOptionsPanel({ addonName = "Retry", tabs = {
       { text = "Retry", content = function()
