@@ -84,7 +84,7 @@ local function UpdateInternal(self, cloneId, fields, clearKeys)
     local changed = isNew
     if clearKeys then
         for _, key in ipairs(clearKeys) do
-            if state[key] ~= nil then
+            if fields[key] == nil and state[key] ~= nil then
                 state[key] = nil
                 changed = true
             end
@@ -141,7 +141,7 @@ function Trigger:UpdateProgress(cloneId, progress)
             expirationTime = (GetTime and GetTime() or 0) + duration,
         }
         if autoHide ~= nil then fields.autoHide = autoHide end
-        -- Clearing autoHide before applying fields keeps the shape single-form.
+        -- Omission clears autoHide; an explicit value participates in the diff.
         return UpdateInternal(self, cloneId, fields, { "value", "total", "inverse", "autoHide" })
     end
 
@@ -185,9 +185,19 @@ function Trigger:Sweep(keep)
         error("RGXTriggers: Sweep keep set must be a table, got " .. type(keep), 2)
     end
 
+    local kept = {}
+    if keep then
+        for key, value in pairs(keep) do
+            if type(key) == "number" and key >= 1 and key % 1 == 0
+                and ValidCloneId(value) and value == value then
+                kept[value] = true
+            end
+        end
+    end
+
     local removed = 0
     for cloneId in pairs(self.states) do
-        if keep == nil or keep[cloneId] ~= true then
+        if not kept[cloneId] and not (keep and keep[cloneId] == true) then
             self.states[cloneId] = nil
             removed = removed + 1
         end

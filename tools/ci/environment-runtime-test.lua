@@ -59,18 +59,31 @@ local unsubscribe = Environment:OnChange(function(next_state)
     last = next_state
 end)
 assert(type(unsubscribe) == "function", "OnChange returns an unsubscribe function")
+local timer = assert(_G.__timers[#_G.__timers])
+local secondCalls = 0
+local unsubscribeSecond = Environment:OnChange(function() secondCalls = secondCalls + 1 end)
+eq(#_G.__timers, 1, "a second subscriber reuses the first timer")
 
 _G.__isDay = true
+eq(Environment:GetState().day, true, "GetState reads ahead of the poll")
+eq(Environment:IsActive("night"), false, "IsActive reads ahead of the poll")
+eq(Environment:GetActive()[1], "day", "GetActive reads ahead of the poll")
+eq(fired, 0, "queries do not dispatch notifications")
 tickTimers()
 eq(fired, 1, "OnChange fires for a day/night flip")
+eq(secondCalls, 1, "both subscribers see the transition")
 eq(last and last.day, true, "callback receives the day state")
 
 tickTimers()
 eq(fired, 1, "a stable state does not re-fire")
 
+unsubscribeSecond()
+eq(timer.active, true, "the first subscriber keeps the timer active")
 _G.__swimming = true
+eq(Environment:IsActive("water"), true, "a fresh water read does not consume the transition")
 tickTimers()
 eq(fired, 2, "OnChange fires for entering water")
+eq(secondCalls, 1, "the removed subscriber is not called")
 eq(last and last.water, true, "callback receives the water state")
 
 unsubscribe()
@@ -78,5 +91,6 @@ _G.__swimming = false
 tickTimers()
 eq(fired, 2, "unsubscribed callback no longer fires")
 eq(Environment._polling, false, "the shared timer stops with the last subscriber")
+eq(timer.active, false, "the final unsubscribe cancels the timer")
 
 print("ENVIRONMENT RUNTIME OK  day/night, water, fallback and change subscription")

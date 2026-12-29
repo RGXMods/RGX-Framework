@@ -211,6 +211,7 @@ function SM:_Put(mediaType, id, name, path, packId, packName, isBridge, scanSour
 
     local lowerPath = AssetKey(path)
     if not lowerPath then return false end
+    if self.registry[mediaType][id] then return false end
     if self._seenPaths[mediaType][lowerPath] then return false end
     local entry = {
         id       = id,
@@ -260,7 +261,7 @@ function SM:RegisterPack(mediaType, packName, entries)
     if type(mediaType) ~= "string" or type(packName) ~= "string" then return 0 end
     if type(entries) ~= "table" then return 0 end
 
-    local registered = 0
+    local candidates = {}
     ForEachSafe(entries, function(key, value)
         local name, path
 
@@ -276,13 +277,28 @@ function SM:RegisterPack(mediaType, packName, entries)
         end
 
         if AssetKey(path) and type(name) == "string" then
-            local normalizedPath = NormalizePath(path) or path
-            if self:Register(mediaType, name, normalizedPath, { packName = packName }) then
-                registered = registered + 1
-            end
+            candidates[#candidates + 1] = {
+                index = type(key) == "number" and key or math.huge,
+                name = name,
+                path = NormalizePath(path) or path,
+            }
         end
     end)
 
+    -- Arrays keep their index order. Map entries have a stable name/asset order.
+    table.sort(candidates, function(a, b)
+        if a.index ~= b.index then return a.index < b.index end
+        if a.name ~= b.name then return a.name < b.name end
+        if type(a.path) ~= type(b.path) then return type(a.path) < type(b.path) end
+        return a.path < b.path
+    end)
+    local registered = 0
+    local opts = { packName = packName }
+    for _, entry in ipairs(candidates) do
+        if self:Register(mediaType, entry.name, entry.path, opts) then
+            registered = registered + 1
+        end
+    end
     return registered
 end
 
@@ -472,6 +488,8 @@ function SM:_BridgePath(path, preferredPackName, preferredDisplayName, scanSourc
         -- direct consumer registration. A resolved catalog also supplies its
         -- own pack identity, which a generic path crawl cannot infer.
         if preferredPackName and existing.packId ~= packName then
+            local occupant = self.registry.sound[id]
+            if occupant and occupant ~= existing then return false end
             self.registry.sound[existing.id] = nil
             local oldPack = self.packs.sound[existing.packId]
             if oldPack then oldPack.count = oldPack.count - 1 end

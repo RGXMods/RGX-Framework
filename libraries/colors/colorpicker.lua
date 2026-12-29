@@ -58,45 +58,35 @@ ColorPicker.presets = {
 ============================================================================]]
 
 function ColorPicker:RGBToHSV(r, g, b)
-    local max = math.max(r, g, b)
-    local min = math.min(r, g, b)
-    local h, s, v
-    
-    v = max
-    local d = max - min
-    s = max == 0 and 0 or d / max
-    
-    if max == min then
-        h = 0
+    local value = math.max(r, g, b)
+    local floor = math.min(r, g, b)
+    local chroma = value - floor
+    if chroma == 0 then return 0, 0, value end
+
+    -- The minimum channel selects a two-sector arc centered on its complement.
+    local sector
+    if b == floor then
+        sector = 1 + (g - r) / chroma
+    elseif r == floor then
+        sector = 3 + (b - g) / chroma
     else
-        if max == r then h = (g - b) / d + (g < b and 6 or 0)
-        elseif max == g then h = (b - r) / d + 2
-        else h = (r - g) / d + 4 end
-        h = h / 6
+        sector = 5 + (r - b) / chroma
     end
-    
-    return h, s, v
+    return (sector % 6) / 6, value == 0 and 0 or chroma / value, value
+end
+
+local function HueChannel(phase, value, chroma)
+    -- Each channel is a six-sector trapezoid, shifted by two sectors from the next.
+    local distance = math.abs(phase % 6 - 2)
+    return value - chroma * math.max(0, math.min(1, 2 - distance))
 end
 
 function ColorPicker:HSVToRGB(h, s, v)
-    local r, g, b
-    
-    local i = math.floor(h * 6)
-    local f = h * 6 - i
-    local p = v * (1 - s)
-    local q = v * (1 - f * s)
-    local t = v * (1 - (1 - f) * s)
-    
-    i = i % 6
-    if i == 0 then r, g, b = v, t, p
-    elseif i == 1 then r, g, b = q, v, p
-    elseif i == 2 then r, g, b = p, v, t
-    elseif i == 3 then r, g, b = p, q, v
-    elseif i == 4 then r, g, b = t, p, v
-    else r, g, b = v, p, q
-    end
-    
-    return r, g, b
+    local phase = h * 6
+    local chroma = s * v
+    return HueChannel(phase + 5, v, chroma),
+        HueChannel(phase + 3, v, chroma),
+        HueChannel(phase + 1, v, chroma)
 end
 
 function ColorPicker:RGBToHex(r, g, b)

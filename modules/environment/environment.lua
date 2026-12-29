@@ -108,8 +108,7 @@ end
 -- Latest observed state. Calling this performs a fresh read so a consumer
 -- polling on its own cadence never sees a stale value.
 function Environment:GetState()
-    self._state = ReadState()
-    return self._state
+    return ReadState()
 end
 
 function Environment:IsActive(key)

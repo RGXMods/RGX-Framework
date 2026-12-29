@@ -86,6 +86,14 @@ check(state.expirationTime == 140, "expirationTime = now + duration")
 check(state.autoHide == true, "autoHide applied")
 check(state.value == nil and state.total == nil, "static fields cleared")
 
+local timedNotifications = #notifications
+changed = lust:UpdateProgress("player", { duration = 40, autoHide = true })
+check(changed == false and #notifications == timedNotifications, "identical timed writes do not notify")
+changed = lust:UpdateProgress("player", { duration = 40, autoHide = false })
+check(changed == true and state.autoHide == false, "explicit false remains a field")
+changed = lust:UpdateProgress("player", { duration = 40 })
+check(changed == true and state.autoHide == nil, "omitting autoHide clears the previous setting")
+
 -- identical timed progress still bumps expirationTime (time moves) -> changed
 __rgxNow = 101
 changed = lust:UpdateProgress("player", { duration = 40, autoHide = true })
@@ -119,7 +127,6 @@ check(state.duration == nil and state.expirationTime == nil and state.autoHide =
 
 changed = lust:UpdateProgress("player", { value = 3, total = 8, inverse = true })
 check(changed == false, "identical static progress unchanged")
-
 ok, err = pcall(lust.UpdateProgress, lust, "player", { value = "3", total = 8 })
 check(not ok, "non-numeric static value fails")
 changed, state = lust:UpdateProgress("player", { value = 1, total = 1 })
@@ -162,6 +169,17 @@ local nSweep = #notifications
 local removedNone = lust:Sweep({ player = true })
 check(removedNone == 0, "full keep set removes nothing")
 check(#notifications == nSweep, "no-op sweep fires no notification")
+
+lust:Update(1, { active = true })
+lust:Update(47, { active = true })
+lust:Update(49, { active = true })
+check(lust:Sweep({ "player", 47 }) == 2, "array keep values work for string and numeric IDs")
+check(lust:States().player and lust:States()[47] and not lust:States()[1], "array indices are not clone IDs")
+check(lust:Sweep({ [47] = true, player = false }) == 1, "numeric boolean-map keys still work")
+check(lust:States()[47] and not lust:States().player, "only the true map entry survived")
+local mapped = setmetatable({}, { __index = { [47] = true } })
+check(lust:Sweep(mapped) == 0 and lust:States()[47], "a keep-map lookup can come from a metatable")
+check(lust:Sweep({ 0 / 0, 47 }) == 0 and lust:States()[47], "an invalid numeric list entry is ignored")
 
 -- clearing a stale cross-form field is itself a change even when the new
 -- fields are identical

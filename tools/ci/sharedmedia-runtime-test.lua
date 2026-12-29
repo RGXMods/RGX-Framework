@@ -85,6 +85,38 @@ scenario("SM:RegisterStatusBar honours packName/packId opts", function()
   assert(found, "named pack should appear in ListPacks")
 end)
 
+scenario("conflicting canonical IDs preserve the first entry and every index", function()
+  local opts = { packName = "Collision" }
+  local firstPath, secondPath = "collision-first.tga", "collision-second.tga"
+  assert(SM:RegisterStatusBar("Cobalt", firstPath, opts))
+  assert(SM:RegisterStatusBar("cobalt", secondPath, opts) == false)
+  SM:Scan()
+  assert(SM:RegisterStatusBar("COBALT", secondPath, opts) == false)
+  assert(SM:Fetch("statusbar", "collision:cobalt").path == firstPath)
+  assert(SM:RegisterStatusBar("Alias", firstPath, opts) == false, "the live asset is still deduplicated")
+  assert(SM:RegisterStatusBar("Indigo", secondPath, opts), "the rejected asset was never reserved")
+  local entries = 0
+  for _, entry in ipairs(SM:List("statusbar")) do
+    if entry.packId == "Collision" then entries = entries + 1 end
+  end
+  for _, pack in ipairs(SM:ListPacks("statusbar")) do
+    if pack.id == "Collision" then
+      assert(entries == 2 and pack.count == entries)
+      return
+    end
+  end
+  error("the pack is missing from ListPacks")
+end)
+
+scenario("batch collisions have a stable winner independent of table insertion order", function()
+  local first = { Cobalt = "ordered-first-a.tga", cobalt = "ordered-second-a.tga" }
+  local second = { cobalt = "ordered-second-b.tga", Cobalt = "ordered-first-b.tga" }
+  assert(SM:RegisterStatusBarPack("FirstMap", first) == 1)
+  assert(SM:RegisterStatusBarPack("SecondMap", second) == 1)
+  assert(SM:GetPath("statusbar", "firstmap:cobalt") == "ordered-first-a.tga")
+  assert(SM:GetPath("statusbar", "secondmap:cobalt") == "ordered-first-b.tga")
+end)
+
 local function render()
   return string.format(
     "SM:RegisterStatusBar harness: %d passed, %d failed\nRESULT %s",

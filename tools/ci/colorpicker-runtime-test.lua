@@ -191,6 +191,34 @@ scenario("invalid hex is ignored and valid hex applies without recursing", funct
     "guarded SetText did not apply the new color")
 end)
 
+scenario("HSV conversions preserve hue anchors, gray and RGB round trips", function()
+  local function near(a, b)
+    assert(math.abs(a - b) < 1e-9, tostring(a) .. " differs from " .. tostring(b))
+  end
+  local anchors = {
+    { 1, 0, 0 }, { 1, 1, 0 }, { 0, 1, 0 },
+    { 0, 1, 1 }, { 0, 0, 1 }, { 1, 0, 1 }, { 1, 0, 0 },
+  }
+  for index, expected in ipairs(anchors) do
+    local hue = (index - 1) / 6
+    local r, g, b = CP:HSVToRGB(hue, 1, 1)
+    near(r, expected[1]); near(g, expected[2]); near(b, expected[3])
+    local h, s, v = CP:RGBToHSV(r, g, b)
+    near(h, hue % 1); near(s, 1); near(v, 1)
+  end
+  local values = { 0, 0.03, 0.25, 0.5, 0.9, 1 }
+  for _, r in ipairs(values) do
+    for _, g in ipairs(values) do
+      for _, b in ipairs(values) do
+        local h, s, v = CP:RGBToHSV(r, g, b)
+        if r == g and g == b then near(h, 0); near(s, 0); near(v, r) end
+        local rr, gg, bb = CP:HSVToRGB(h, s, v)
+        near(rr, r); near(gg, g); near(bb, b)
+      end
+    end
+  end
+end)
+
 scenario("HexToRGB validates instead of clamping garbage to black", function()
   local r, g, b = CP:HexToRGB("#0f0")
   assert(math.abs(r) < 1e-6 and math.abs(g - 1) < 1e-6 and math.abs(b) < 1e-6, "3-digit hex failed")

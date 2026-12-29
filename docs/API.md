@@ -1271,6 +1271,8 @@ end)
 
 Sound registrations and `entry.path` / `GetPath("sound", id)` also accept positive integer FileDataIDs, preserved as numbers for playback. Other media types remain string-based. Numeric IDs are not sound-kit IDs or pretend filenames.
 
+Within a media type, registration keeps the first entry for a case-insensitive `packId:name` and returns `false` for another entry with that ID or an already registered asset. Batch registration processes indexed entries in index order, then named entries by name and asset.
+
 External discovery remains sound-only. Nothing automatically discovers external fonts or statusbars: `SM:RegisterFont` / `SM:RegisterStatusBarPack` are registration APIs, while Textures' own bar registry remains separate. A provider that exposes neither registered assets, reachable full paths, nor a supported public export must explicitly use `SM:RegisterSoundPack`; an opaque private catalog cannot be enumerated by the runtime. Provider-supplied metadata alone is not proof that a file exists or plays; verify installation and playback separately.
 
 **Forever suppresses the whole-global crawl at login** (it causes a visible startup hitch on the beta client); bounded provider discovery still runs. A full generic scan can be requested with `SM:Scan(true)` or `SM:QueueScan(delay, true)`. Any addon load queues a coalesced provider scan regardless of its name; external-registry sound registrations also queue refreshes when that registry supports callbacks.
