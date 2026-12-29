@@ -32,6 +32,23 @@ try {
     local failures = {}
     local function check(ok, msg) if not ok then failures[#failures + 1] = msg end end
 
+    for _, invalid in ipairs({ "#ZZZ", "#abcdefg", "#12345z", "#+1ff00", "##abc" }) do
+      local color = Colors:Get(invalid)
+      check(color and color.r == 1 and color.g == 1 and color.b == 1 and color.hex == "ffffff",
+        "malformed hex falls back to white: " .. invalid)
+    end
+    check(Colors:GetHex("#aB3") == "aabb33", "short hex still expands")
+    check(Colors:GetHex("#00AAbb") == "00aabb", "full hex still decodes")
+
+    local paletteBlue = Colors:Get("blue")
+    local originalAlpha, originalHex = paletteBlue.a, paletteBlue.hex
+    local pickerBlue = Colors:CreatePickerColor("blue", 0.25)
+    check(pickerBlue ~= paletteBlue and pickerBlue.a == 0.25 and pickerBlue.b == paletteBlue.b,
+      "picker returns its own named color with the requested alpha")
+    check(paletteBlue.a == originalAlpha and paletteBlue.hex == originalHex,
+      "picker leaves the named palette unchanged")
+    check(Colors:CreatePickerColor("blue").a == 1, "the next picker opens opaque")
+
     -- Framework picker loaded: it opens, with the starting colour, and its OK reports the colour.
     local shown
     modules.colorpicker = { Show = function(_, color, callback, opts) shown = { color = color, callback = callback, opts = opts } end }

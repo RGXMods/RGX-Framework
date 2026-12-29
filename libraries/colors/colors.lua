@@ -232,8 +232,8 @@ function Colors:HexToRGB(hex)
     if type(hex) ~= "string" then
         return 1, 1, 1
     end
-    hex = hex:gsub("#", "")
-    if #hex ~= 3 and #hex ~= 6 then
+    hex = hex:gsub("^#", "")
+    if (#hex ~= 3 and #hex ~= 6) or not hex:match("^%x+$") then
         return 1, 1, 1
     end
     if #hex == 3 then
@@ -386,15 +386,20 @@ end
 ============================================================================]]
 
 function Colors:CreatePickerColor(color, alpha)
-    local normalized = self:Get(color) or self:Create(1, 1, 1, alpha)
+    local normalized = self:Get(color) or self:Create(1, 1, 1)
     if alpha ~= nil then
-        normalized.a = RGX:Clamp(tonumber(alpha) or 1, 0, 1)
-    elseif normalized.a == nil then
-        normalized.a = 1
+        alpha = RGX:Clamp(tonumber(alpha) or 1, 0, 1)
+    else
+        alpha = normalized.a or 1
     end
 
-    normalized.hex = self:RGBToHex(normalized.r, normalized.g, normalized.b)
-    return normalized
+    return {
+        r = normalized.r,
+        g = normalized.g,
+        b = normalized.b,
+        a = alpha,
+        hex = self:RGBToHex(normalized.r, normalized.g, normalized.b),
+    }
 end
 
 function Colors:_ReadPickerColor(hasOpacity)
