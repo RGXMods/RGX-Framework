@@ -215,6 +215,11 @@ try {
     assert(dragged:Destroy() == true)
     local reused = assert(Display:CreateElement({ name = 'Dragged' }))
     assert(reused ~= nil and reused.frame.ox == 30, 'name reusable and durable offset survives Destroy')
+    assert(dragged:Destroy() == true, 'destroying a stale handle is a no-op')
+    ok, err = Display:CreateElement({ name = 'Dragged' })
+    assert(ok == nil and err, 'the live replacement still owns the name')
+    assert(reused:Destroy() == true)
+    assert(Display:CreateElement({ name = 'Dragged' }), 'the name is reusable after the replacement is destroyed')
   `);
   console.log('DISPLAY POSITION OK: anchors, offsets, scale/alpha resolution, defaults contexts, durable restore, drag/mover and onMove isolation');
 } finally { lua.global.close(); }

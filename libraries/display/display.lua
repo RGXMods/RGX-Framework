@@ -331,6 +331,9 @@ function Element:GetResolved()
 end
 
 function Element:Destroy()
+    if elements[self._name] ~= self then
+        return true
+    end
     elements[self._name] = nil
     self._destroyed = true
     if self._mover then
