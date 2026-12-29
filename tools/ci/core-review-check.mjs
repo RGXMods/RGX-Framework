@@ -80,6 +80,24 @@ try {
     check(saved.nested.a == 1 and saved.nested.b == 3, "nested defaults fill only missing keys")
     check(type(saved.fresh) == "table" and saved.fresh.x == 1, "a missing table default is copied in")
 
+    local tableKey = { key = true }
+    local nested = { enabled = false }
+    local meta = { __index = { fallback = 7 } }
+    local source = setmetatable({ first = nested, second = nested, [tableKey] = { count = 3 } }, meta)
+    local copy = RGX:CopyTable(source)
+    check(copy.first ~= nested and copy.first ~= copy.second and copy.first.enabled == false,
+      "CopyTable preserves values and copies repeated references independently")
+    check(getmetatable(copy) ~= meta and getmetatable(copy).__index ~= meta.__index and copy.fallback == 7,
+      "CopyTable independently copies metatables and their nested fields")
+    local copiedKey
+    for key in pairs(copy) do if type(key) == "table" then copiedKey = key end end
+    check(copiedKey and copiedKey ~= tableKey and copiedKey.key and copy[copiedKey].count == 3,
+      "CopyTable independently copies table keys")
+    source.self = source
+    local deep = RGX:DeepCopy(source)
+    check(deep.self == deep and deep.first == deep.second and deep.first ~= nested and getmetatable(deep) == meta,
+      "DeepCopy preserves cycles, shared references and metatable identity")
+
     -- Split: the delimiter is literal.
     local parts = RGX:Split("1.2.3", ".")
     check(#parts == 3 and parts[1] == "1" and parts[3] == "3", "Split on '.' gives 1,2,3 (got " .. table.concat(parts, "|") .. ")")

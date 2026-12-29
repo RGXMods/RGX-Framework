@@ -456,18 +456,33 @@ function RGX:Debug(...)
     print(self:CreateChatPrefix({ tagColor = "00ff00" }), ...)
 end
 
-function RGX:CopyTable(orig)
-    local copy
-    if type(orig) == "table" then
-        copy = {}
-        for k, v in next, orig, nil do
-            copy[self:CopyTable(k)] = self:CopyTable(v)
-        end
-        setmetatable(copy, self:CopyTable(getmetatable(orig)))
-    else
-        copy = orig
+local function CopyValue(source, copies, copyMetatables)
+    if type(source) ~= "table" then return source end
+    if copies[source] then return copies[source] end
+
+    local result = {}
+    copies[source] = result
+    for key, item in pairs(source) do
+        local copiedKey = CopyValue(key, copies, copyMetatables)
+        result[copiedKey] = CopyValue(item, copies, copyMetatables)
     end
-    return copy
+
+    local meta = getmetatable(source)
+    if copyMetatables then
+        meta = CopyValue(meta, copies, true)
+        -- CopyTable historically made separate copies of repeated references.
+        -- Keep only ancestors in the map while copying metatables.
+        copies[source] = nil
+    end
+    return setmetatable(result, meta)
+end
+
+function RGX:CopyTable(source)
+    return CopyValue(source, {}, true)
+end
+
+function RGX:DeepCopy(source, seen)
+    return CopyValue(source, seen or {}, false)
 end
 
 function RGX:Clamp(val, min, max)

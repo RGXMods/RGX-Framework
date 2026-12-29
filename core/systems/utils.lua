@@ -230,19 +230,6 @@ function RGX:LoginMessage(message, opts)
     return true
 end
 
--- Deep copy with circular-reference and metatable support
-function RGX:DeepCopy(value, seen)
-    if type(value) ~= "table" then return value end
-    seen = seen or {}
-    if seen[value] then return seen[value] end
-    local copy = {}
-    seen[value] = copy
-    for k, v in pairs(value) do
-        copy[self:DeepCopy(k, seen)] = self:DeepCopy(v, seen)
-    end
-    return setmetatable(copy, getmetatable(value))
-end
-
 -- Throttle: execute func at most once per `seconds` interval for a given key.
 RGX._throttleTimers = RGX._throttleTimers or {}
 function RGX:Throttle(key, seconds, func)
