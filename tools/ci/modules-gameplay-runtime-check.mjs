@@ -163,6 +163,69 @@ await scenario("loot delivers the session's first currency gain", rgxStub(`
   assert(#gained == 3, "a loss must not fire a gain, fired " .. #gained)
 `), { __lootSource: "modules/loot/loot.lua" });
 
+await scenario("all item subscriptions share one watcher and retain acquisition history", rgxStub(`
+  NUM_TOTAL_EQUIPPED_BAG_SLOTS = 0
+  local itemGUID = "first"
+  C_Container = {
+    GetContainerNumSlots = function() return 1 end,
+    GetContainerItemInfo = function() return { quality = 3, itemID = 123 } end,
+  }
+  C_NewItems = { IsNewItem = function() return true end }
+  ItemLocation = { CreateFromBagAndSlot = function() return {} end }
+  C_Item = {
+    GetItemGUID = function() return itemGUID end,
+    GetItemInfoInstant = function() return 123, nil, nil, nil, nil, 9 end,
+  }
+  RGX.API.CanAccessValue = function() return true end
+  local added, removed = 0, 0
+  local register = RGX.RegisterEvent
+  function RGX:RegisterEvent(event, handler)
+    if event == "BAG_NEW_ITEMS_UPDATED" then added = added + 1 end
+    return register(self, event, handler)
+  end
+  function RGX:UnregisterEvent(event)
+    if event == "BAG_NEW_ITEMS_UPDATED" then removed = removed + 1 end
+    RGX._events[event] = nil
+  end
+
+  loadModule(__lootSource, "modules/loot/loot.lua")
+  local methods = { "OnItemLooted", "OnRareLoot", "OnRecipeLooted" }
+  local stopCurrency = RGXLoot:OnCurrencyGained(function() end)
+  for first = 1, #methods do
+    for last = 1, #methods do
+      if first ~= last then
+        local middle = 6 - first - last
+        local stops, calls = {}, { 0, 0, 0 }
+        local before = removed
+        for _, index in ipairs({ last, first, middle }) do
+          stops[index] = RGXLoot[methods[index]](RGXLoot, function() calls[index] = calls[index] + 1 end)
+        end
+        assert(added == before + 1, "each subscription group starts the watcher once")
+        local watcher = assert(RGX._events.BAG_NEW_ITEMS_UPDATED)
+        itemGUID = "first"
+        watcher()
+        assert(calls[1] == 1 and calls[2] == 1 and calls[3] == 1, "all initial subscribers receive the item")
+        stops[first]()
+        stops[first]()
+        assert(RGX._events.BAG_NEW_ITEMS_UPDATED == watcher, "disposing one category keeps the original watcher")
+        watcher()
+        assert(calls[middle] == 1 and calls[last] == 1, "the existing item is not replayed")
+        stops[middle]()
+        itemGUID = "second"
+        watcher()
+        assert(calls[first] == 1 and calls[middle] == 1 and calls[last] == 2, "only the remaining category sees the next item")
+        stops[last]()
+        stops[last]()
+        assert(removed == before + 1 and not RGX._events.BAG_NEW_ITEMS_UPDATED,
+          "final disposal unregisters once and resubscription can start over")
+        assert(RGX._events.CURRENCY_DISPLAY_UPDATE, "item disposal must not stop currency")
+      end
+    end
+  end
+  stopCurrency()
+  assert(not RGX._events.CURRENCY_DISPLAY_UPDATE)
+`), { __lootSource: "modules/loot/loot.lua" });
+
 await scenario("loot follows item instances across slots and glow resets, including reagent bags", rgxStub(`
   NUM_BAG_SLOTS, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 4, 5
   local items, looted, rares = {}, {}, {}

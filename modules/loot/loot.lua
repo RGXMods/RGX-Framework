@@ -206,6 +206,10 @@ end
 
 -- ── Framework event wiring ────────────────────────────────────────────────────
 
+local function HasItemSubscribers()
+    return #Loot._onItemLooted > 0 or #Loot._onRareLoot > 0 or #Loot._onRecipeLooted > 0
+end
+
 StartItems = function()
     if Loot._itemsWatching then return end
     Loot._itemsWatching = true
@@ -215,6 +219,7 @@ StartItems = function()
 end
 
 StopItems = function()
+    if HasItemSubscribers() then return end
     RGX:UnregisterEvent("BAG_NEW_ITEMS_UPDATED", "RGXLoot_Items")
     Loot._itemsWatching = false
     Loot._seenNewItems = {}
@@ -253,7 +258,7 @@ end
 
 -- Explicit legacy callers still acquire the groups they subscribed to.
 function Loot:Init()
-    if #self._onItemLooted > 0 or #self._onRareLoot > 0 or #self._onRecipeLooted > 0 then StartItems() end
+    if HasItemSubscribers() then StartItems() end
     if #self._onCurrencyGained > 0 then StartCurrency() end
 end
 -- ── Wire into framework ───────────────────────────────────────────────────────
